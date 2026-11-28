@@ -2,7 +2,9 @@
 const projects = [
   { id: 'hafen', name: 'Hafenbogen · Bauteil B', place: 'Hamburg · HafenCity', no: 'DEMO-001', client: 'Muster-Auftraggeber A' },
   { id: 'allee', name: 'Allee 17 · Innenausbau', place: 'Hamburg · Altona', no: 'DEMO-002', client: 'Muster-Auftraggeber B' },
-  { id: 'quartier', name: 'Quartier West · Haus 3', place: 'Norderstedt', no: 'DEMO-003', client: 'Muster-Auftraggeber C' }
+  { id: 'quartier', name: 'Quartier West · Haus 3', place: 'Norderstedt', no: 'DEMO-003', client: 'Muster-Auftraggeber C' },
+  /* the project of the planner example and of the Leistungsverzeichnis, so that days can be recorded for it (Projekt-Pult) */
+  { id: 'p7001', name: '7001 Muster A (fiktiv)', place: 'Beispielort', no: '7001', client: 'Muster-Auftraggeber D' }
 ];
 const today = '2026-11-07';
 const seed = [
@@ -113,9 +115,12 @@ function alignDetailColumnsOnce() {
 }
 { const list = document.getElementById('wd-list'); if (list && 'ResizeObserver' in window) new ResizeObserver(() => alignDetailColumns()).observe(list); }
 
-// Gesamtansicht: three existing views shown side by side, only on a wide screen with a mouse (the entry is hidden elsewhere, see styles.css).
+// Gesamtansicht = Projekt-Pult: channels with numbers for ONE project, the chosen channel's existing view below.
+// Only on a wide screen with a mouse (the entry is hidden elsewhere, see styles.css). The numbers come from the core (projektPult).
 const OVERVIEW_QUERY = '(min-width: 1280px) and (pointer: fine)';
-const OVERVIEW_VIEWS = ['dashboard', 'planner', 'lv'];
+const PULT = { kommission: '7001', projectId: 'p7001' };
+const PULT_VIEWS = { planung: 'planner', baustelle: 'dashboard', leistung: 'lv', nachtrag: 'lv' };
+let pultKanal = 'planung', pultTimer = 0, pultToken = 0, pultObserved = false;
 window.matchMedia(OVERVIEW_QUERY).addEventListener('change', e => { if (!e.matches && state.view === 'overview') switchView('dashboard'); });
 function switchView(view, { confirmed = false } = {}) {
   if (view === 'overview' && !window.matchMedia(OVERVIEW_QUERY).matches) view = 'dashboard';
@@ -123,7 +128,7 @@ function switchView(view, { confirmed = false } = {}) {
   if(state.view==='field' && view!=='field' && formDirty && !window.confirm('Ungespeicherte Änderungen verwerfen?')) return;
   if(view!=='dashboard'){ $('#save-confirmation').hidden=true; $('#open-notice').hidden=true; }
   state.view = view;
-  document.querySelectorAll('.view').forEach(el => el.hidden = view === 'overview' ? !OVERVIEW_VIEWS.some(v => el.id === `${v}-view`) : el.id !== `${view}-view`);
+  document.querySelectorAll('.view').forEach(el => el.hidden = view === 'overview' ? el.id !== 'overview-view' && el.id !== `${PULT_VIEWS[pultKanal]}-view` : el.id !== `${view}-view`);
   if (view === 'overview') document.body.dataset.layout = 'overview'; else delete document.body.dataset.layout;
   document.querySelectorAll('[data-view]').forEach(el => { const on = el.dataset.view===view; el.classList.toggle('active',on); if(el.matches('.nav-item,.mobile-nav button')){ if(on) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); } });
   renderCrumbs();
@@ -133,6 +138,7 @@ function switchView(view, { confirmed = false } = {}) {
   if(view==='timesheet') TimesheetView.render();
   if(view==='planner' || view==='overview') renderPlanner();
   if(view==='lv' || view==='overview') renderLv();
+  if (view === 'overview') renderPult();
   renderDraftNotices();
   renderEditorTitle();
   const route =view === 'ac01' ? '#ac01' : window.location.href.split('#')[0];
@@ -367,6 +373,47 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && wdClearArmed) wdDisarmClear(); });
 document.addEventListener('focusout', e => { if (wdClearArmed && e.target.id === 'wd-clear') wdDisarmClear(); });
+// The board: show the chosen channel, make sure its modules exist, then keep the numbers current while a module changes.
+function renderPult() {
+  renderPlanner(); renderLv();                                   // the LV repository exists only once the module is mounted
+  if (pultKanal === 'planung' && plannerCaseKey !== 'demo') mountPlannerCase('demo');   // the example that holds project 7001
+  for (const b of document.querySelectorAll('.pult-ch')) b.setAttribute('aria-pressed', String(b.dataset.channel === pultKanal));
+  for (const v of new Set(Object.values(PULT_VIEWS))) $(`#${v}-view`).hidden = v !== PULT_VIEWS[pultKanal];
+  $('#pult-open').dataset.view = PULT_VIEWS[pultKanal];
+  if (!pultObserved) {
+    pultObserved = true;
+    const observer = new MutationObserver(() => { clearTimeout(pultTimer); pultTimer = setTimeout(renderPultZahlen, 120); });
+    for (const target of [$('#lv-host').shadowRoot, $('#planner-host').shadowRoot, $('#wd-list')]) if (target) observer.observe(target, { subtree: true, childList: true, characterData: true });
+  }
+  renderPultZahlen();
+}
+for (const b of document.querySelectorAll('.pult-ch')) b.addEventListener('click', () => { pultKanal = b.dataset.channel; renderPult(); });
+const mehr = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
+const euro = n => `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
+async function renderPultZahlen() {
+  if (state.view !== 'overview') return;
+  const token = ++pultToken;
+  const plan = window.PlannerApp ? (await window.PlannerApp.plannerCaseOptions('demo', { persist: true }).repository.load()).state : null;
+  const repo = lvApi ? lvApi.repository() : null;
+  const bestand = repo ? await repo.ladeBestand(PULT.kommission) : null;
+  const nachtraege = repo && bestand ? await repo.ladeNachtragspositionen(PULT.kommission) : [];
+  const tage = (await WorkdayStore.store.list()).filter(r => r.projectId === PULT.projectId).map(r => {
+    const x = AC01Demo.summarize({ employees: r.employees, events: r.events });
+    return { date: r.date, personen: x.named + x.unnamed, ereignisse: x.eventCount, offen: x.missing.length };
+  });
+  if (token !== pultToken) return;
+  const p = AC01Core.projektPult({ kommission: PULT.kommission, plan: plan || { objekte: [], tasks: [], resources: [], assignments: [], events: [], dependencies: [] }, tage, bestand, nachtraege });
+  const nt = (label, g) => `${label}: ${g.anzahl} · ${euro(g.summe)}`;
+  const ohneEp = p.nachtrag.entwurf.ohneEp + p.nachtrag.versendet.ohneEp;
+  const zeilen = {
+    planung: plan ? [mehr(p.planung.ereignisse, 'Ereignis', 'Ereignisse'), mehr(p.planung.doppelbelegungen, 'Doppelbelegung', 'Doppelbelegungen'), mehr(p.planung.unterbesetzung, 'Unterbesetzung', 'Unterbesetzungen')] : ['Planer nicht verfügbar'],
+    baustelle: p.baustelle.tage ? [mehr(p.baustelle.tage, 'Tag erfasst', 'Tage erfasst'), `zuletzt ${dateText(p.baustelle.letzterTag)} · ${mehr(p.baustelle.personenLetzterTag, 'Person', 'Personen')}`, `${mehr(p.baustelle.ereignisse, 'Ereignis', 'Ereignisse')} · ${p.baustelle.offen} noch zu klären`] : ['Noch kein Tag zu diesem Projekt'],
+    leistung: bestand ? [`${p.leistung.mitStand} von ${p.leistung.positionen} Positionen`, 'mit Leistungsstand'] : ['Wird geladen'],
+    nachtrag: nachtraege.length ? [nt('Entwurf', p.nachtrag.entwurf), nt('Versendet', p.nachtrag.versendet), ...(ohneEp ? [`${mehr(ohneEp, 'Position', 'Positionen')} ohne EP`] : [])] : ['Noch kein Nachtrag'],
+  };
+  for (const [key, lines] of Object.entries(zeilen)) $(`.pult-ch[data-channel="${key}"] .pult-zahlen`).innerHTML = lines.map(l => `<span>${esc(l)}</span>`).join('');
+}
+
 let dashboardToken = 0;
 const openDetails = new Set();   // saved days whose details are expanded (view setting only, never stored)
 let detailSeq = 0;

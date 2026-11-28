@@ -1,4 +1,4 @@
-/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:8936af5b1f6e8a58, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/behinderung/wording.js.
+/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:e6e15686528fcd2a, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/state/projekt-pult.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/behinderung/wording.js, src/planner/plan.js, src/lv/leistungsstand.js, src/lv/nachtrag.js.
  * Rebuild: node mission-control-spfx/scripts/build-classic-bundle.mjs --entry ac01-core <this file>
  * Synthetic prototype. Templates, hours and checks are drafts, not approved rules. */
 (function () {
@@ -21,7 +21,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.isStoredDayReport = exports.isIsoDate = exports.breadcrumbTrail = exports.nextFreeDate = exports.copyDayReport = exports.createDemoData = exports.createAC01Demo = void 0;
+exports.projektPult = exports.isStoredDayReport = exports.isIsoDate = exports.breadcrumbTrail = exports.nextFreeDate = exports.copyDayReport = exports.createDemoData = exports.createAC01Demo = void 0;
 __exportStar(require("../core/index.js"), exports);
 var ac01_demo_api_ts_1 = require("./ac01-demo-api.js");
 Object.defineProperty(exports, "createAC01Demo", { enumerable: true, get: function () { return ac01_demo_api_ts_1.createAC01Demo; } });
@@ -36,6 +36,8 @@ Object.defineProperty(exports, "breadcrumbTrail", { enumerable: true, get: funct
 var stored_day_ts_1 = require("../state/stored-day.js");
 Object.defineProperty(exports, "isIsoDate", { enumerable: true, get: function () { return stored_day_ts_1.isIsoDate; } });
 Object.defineProperty(exports, "isStoredDayReport", { enumerable: true, get: function () { return stored_day_ts_1.isStoredDayReport; } });
+var projekt_pult_ts_1 = require("../state/projekt-pult.js");
+Object.defineProperty(exports, "projektPult", { enumerable: true, get: function () { return projekt_pult_ts_1.projektPult; } });
 
 },
 "src/core/index.js": function (require, exports, module) {
@@ -302,6 +304,51 @@ function isStoredDayReport(day, isValidDate = isIsoDate) {
         && Array.isArray(day.employees) && day.employees.every((employee) => employee && isText(employee.name) && Array.isArray(employee.assignments))
         && Array.isArray(day.events) && day.events.every((event) => event && Array.isArray(event.reasons))
         && Boolean(day.extras) && ['equipment', 'material', 'contacts'].every(key => isText(day.extras[key]));
+}
+
+},
+"src/state/projekt-pult.js": function (require, exports, module) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.projektPult = projektPult;
+const plan_ts_1 = require("../planner/plan.js");
+const leistungsstand_ts_1 = require("../lv/leistungsstand.js");
+const nachtrag_ts_1 = require("../lv/nachtrag.js");
+function planung(kommission, plan) {
+    const objekte = new Set(plan.objekte.filter(o => o.name.startsWith(`${kommission} `)).map(o => o.id));
+    const tasks = new Set(plan.tasks.filter(t => objekte.has(t.objektId)).map(t => t.id));
+    const einsaetze = new Set(plan.assignments.filter(a => tasks.has(a.taskId)).map(a => a.id));
+    return {
+        ereignisse: plan.events.filter(e => tasks.has(e.taskId)).length,
+        doppelbelegungen: (0, plan_ts_1.findConflicts)(plan).filter(c => c.assignmentIds.some(id => einsaetze.has(id))).length,
+        unterbesetzung: (0, plan_ts_1.findUnderstaffing)(plan).filter(u => tasks.has(u.taskId)).length,
+    };
+}
+function baustelle(tage) {
+    const letzter = tage.reduce((l, t) => (l === null || t.date > l.date ? t : l), null);
+    const summe = (f) => tage.reduce((n, t) => n + f(t), 0);
+    return { tage: tage.length, letzterTag: letzter?.date ?? null, personenLetzterTag: letzter?.personen ?? 0, ereignisse: summe(t => t.ereignisse), offen: summe(t => t.offen) };
+}
+function nachtrag(alle) {
+    const je = (versendet) => {
+        const gruppen = (0, nachtrag_ts_1.gruppiereNachtraege)(alle).filter(g => (0, nachtrag_ts_1.istVersendet)(alle, g.nachtragNr) === versendet);
+        const positionen = gruppen.flatMap(g => g.positionen);
+        const mitEp = positionen.filter(p => p.ep !== undefined && p.ep !== null);
+        return { anzahl: gruppen.length, summe: Math.round(mitEp.reduce((n, p) => n + p.angebotsmenge * p.ep, 0) * 100) / 100, ohneEp: positionen.length - mitEp.length };
+    };
+    return { entwurf: je(false), versendet: je(true) };
+}
+function projektPult(e) {
+    const positionen = [
+        ...(e.bestand?.knoten ?? []).filter(k => k.typ === 'position').map(k => ({ id: k.id, einheit: k.position.einheit, vertragsmenge: k.position.vertragsmenge })),
+        ...e.nachtraege.map(p => ({ id: p.id, einheit: p.einheit, vertragsmenge: p.angebotsmenge })),
+    ];
+    return {
+        planung: planung(e.kommission, e.plan),
+        baustelle: baustelle(e.tage),
+        leistung: { mitStand: positionen.filter(p => (0, leistungsstand_ts_1.leistungsstandAnzeige)(p, e.bestand?.eintraege ?? []).menge !== null).length, positionen: positionen.length },
+        nachtrag: nachtrag(e.nachtraege),
+    };
 }
 
 },
@@ -679,6 +726,767 @@ exports.PERIOD_LABELS = [
     ['Voraussichtlicher neuer Fertigstellungstermin', ''],
 ];
 
+},
+"src/planner/plan.js": function (require, exports, module) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.downstreamTasks = exports.checkDependency = exports.removeDependency = exports.addDependency = exports.wouldCreateCycle = exports.endEvent = exports.assessEvent = exports.createEventFromTask = exports.withEventNumbers = exports.eventNumber = exports.EVENT_NUMBER = exports.dispositionByObjekt = exports.weeklyDisposition = exports.occupancyOn = exports.findConflicts = exports.assign = exports.addResource = exports.suggestPlanKey = exports.removeAssignment = exports.findUnderstaffing = exports.moveSoll = exports.sollAfterDrag = exports.updateTask = exports.addTask = exports.addObjekt = exports.taskProblems = exports.emptyPlan = exports.barOnAxis = exports.buildAxis = exports.mondayOf = exports.isoWeek = exports.weekdayOf = exports.diffDays = exports.addDays = exports.isIsoDay = exports.NACHWEIS_ARTEN = exports.JA_NEIN_WERTE = exports.GENUTZT_WERTE = exports.VORHANDEN_WERTE = exports.WIRKUNGEN = exports.parseMemberNames = exports.resourceDisplayName = exports.OBJEKT_NAME = void 0;
+const ids_ts_1 = require("../core/ids.js");
+exports.OBJEKT_NAME = /^(\d{4}) (\S.*)$/;
+const resourceDisplayName = (r, maxNames = 3) => {
+    const names = (r.members ?? []).map(n => n.trim()).filter(Boolean);
+    if (!names.length)
+        return r.label;
+    const shown = names.slice(0, maxNames).join(', ');
+    const rest = names.length - maxNames;
+    return `${r.label} (${rest > 0 ? `${shown} +${rest}` : shown})`;
+};
+exports.resourceDisplayName = resourceDisplayName;
+const parseMemberNames = (text) => {
+    const out = [];
+    for (const n of text.split(/[,;\n]/).map(x => x.trim()).filter(Boolean))
+        if (!out.includes(n))
+            out.push(n);
+    return out;
+};
+exports.parseMemberNames = parseMemberNames;
+exports.WIRKUNGEN = ['Hemmung', 'Unterbrechung', 'Anfangsverschiebung', 'Leistungserweiterung', 'Kombination', 'noch nicht beurteilt'];
+exports.VORHANDEN_WERTE = ['Ja', 'Nein', 'Teilweise', 'Unklar'];
+exports.GENUTZT_WERTE = ['Ja', 'Nein', 'Teilweise'];
+exports.JA_NEIN_WERTE = ['Ja', 'Nein', 'Unklar'];
+exports.NACHWEIS_ARTEN = ['Foto', 'Plan', 'E-Mail', 'Bautagesbericht', 'sonstiges Dokument'];
+const DAY = 86_400_000;
+const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
+const isIsoDay = (s) => {
+    const m = ISO.exec(s);
+    if (!m)
+        return false;
+    const t = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+    const d = new Date(t);
+    return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+};
+exports.isIsoDay = isIsoDay;
+const toUtc = (s) => {
+    if (!(0, exports.isIsoDay)(s))
+        throw new RangeError(`not an ISO day: ${s}`);
+    const m = ISO.exec(s);
+    return Date.UTC(+m[1], +m[2] - 1, +m[3]);
+};
+const fromUtc = (t) => new Date(t).toISOString().slice(0, 10);
+const addDays = (s, n) => fromUtc(toUtc(s) + n * DAY);
+exports.addDays = addDays;
+const diffDays = (a, b) => Math.round((toUtc(b) - toUtc(a)) / DAY);
+exports.diffDays = diffDays;
+const weekdayOf = (s) => (new Date(toUtc(s)).getUTCDay() + 6) % 7;
+exports.weekdayOf = weekdayOf;
+const isoWeek = (s) => {
+    const t = toUtc(s);
+    const thursday = t + (3 - (0, exports.weekdayOf)(s)) * DAY;
+    const jan1 = Date.UTC(new Date(thursday).getUTCFullYear(), 0, 1);
+    return Math.floor((thursday - jan1) / DAY / 7) + 1;
+};
+exports.isoWeek = isoWeek;
+const mondayOf = (s) => (0, exports.addDays)(s, -(0, exports.weekdayOf)(s));
+exports.mondayOf = mondayOf;
+const buildAxis = (from, to, today = '') => {
+    if ((0, exports.diffDays)(from, to) < 0)
+        throw new RangeError('axis end before start');
+    const out = [];
+    for (let d = from; (0, exports.diffDays)(d, to) >= 0; d = (0, exports.addDays)(d, 1)) {
+        const wd = (0, exports.weekdayOf)(d);
+        out.push({ date: d, weekday: wd, kw: (0, exports.isoWeek)(d), weekend: wd >= 5, today: d === today });
+    }
+    return out;
+};
+exports.buildAxis = buildAxis;
+const barOnAxis = (axis, start, end) => {
+    if (!axis.length || !(0, exports.isIsoDay)(start) || !(0, exports.isIsoDay)(end) || (0, exports.diffDays)(start, end) < 0)
+        return null;
+    const first = axis[0].date, last = axis[axis.length - 1].date;
+    if ((0, exports.diffDays)(end, first) > 0 || (0, exports.diffDays)(last, start) > 0)
+        return null;
+    const s = (0, exports.diffDays)(start, first) > 0 ? first : start;
+    const e = (0, exports.diffDays)(end, last) < 0 ? last : end;
+    return { col: (0, exports.diffDays)(first, s), span: (0, exports.diffDays)(s, e) + 1, clippedStart: s !== start, clippedEnd: e !== end };
+};
+exports.barOnAxis = barOnAxis;
+const emptyPlan = () => ({ objekte: [], tasks: [], resources: [], assignments: [], events: [], dependencies: [] });
+exports.emptyPlan = emptyPlan;
+const taskProblems = (t) => {
+    const p = [];
+    if (!t.title.trim())
+        p.push('Titel fehlt');
+    if (!(0, exports.isIsoDay)(t.sollStart) || !(0, exports.isIsoDay)(t.sollEnd))
+        p.push('Soll-Termine fehlen oder sind ungültig');
+    else if ((0, exports.diffDays)(t.sollStart, t.sollEnd) < 0)
+        p.push('Soll-Ende liegt vor Soll-Beginn');
+    if (t.istStart && !(0, exports.isIsoDay)(t.istStart))
+        p.push('Ist-Beginn ungültig');
+    if (t.istEnd && !(0, exports.isIsoDay)(t.istEnd))
+        p.push('Ist-Ende ungültig');
+    if (t.istEnd && !t.istStart)
+        p.push('Ist-Ende ohne Ist-Beginn');
+    if (t.istStart && t.istEnd && (0, exports.isIsoDay)(t.istStart) && (0, exports.isIsoDay)(t.istEnd) && (0, exports.diffDays)(t.istStart, t.istEnd) < 0)
+        p.push('Ist-Ende liegt vor Ist-Beginn');
+    if (!(t.progress >= 0 && t.progress <= 100))
+        p.push('Fortschritt außerhalb 0–100');
+    if (t.requiredHeads !== undefined && !(Number.isInteger(t.requiredHeads) && t.requiredHeads >= 0))
+        p.push('Soll-Besetzung: ganze Zahl ab 0');
+    return p;
+};
+exports.taskProblems = taskProblems;
+const addObjekt = (s, name) => {
+    const n = name.trim();
+    if (!n)
+        throw new RangeError('Objekt ohne Bezeichnung');
+    const m = exports.OBJEKT_NAME.exec(n);
+    if (!m)
+        throw new RangeError('Objekt-Name: vierstellige Kostenstelle, Leerzeichen, Kurzname (z. B. "1015 Kurzname")');
+    if (s.objekte.some(o => o.kostenstelle === m[1]))
+        throw new RangeError(`Objekt exists: Kostenstelle ${m[1]}`);
+    if (s.objekte.some(o => o.name.toLowerCase() === n.toLowerCase()))
+        throw new RangeError(`Objekt exists: ${n}`);
+    return { ...s, objekte: [...s.objekte, { id: (0, ids_ts_1.nextId)('po'), name: n, kostenstelle: m[1] }] };
+};
+exports.addObjekt = addObjekt;
+const addTask = (s, input) => {
+    if (input.objektId && !s.objekte.some(o => o.id === input.objektId))
+        throw new RangeError('unknown objekt');
+    const task = {
+        id: (0, ids_ts_1.nextId)('pt'), planKey: input.planKey, objektId: input.objektId ?? '', title: input.title, area: input.area ?? '', level: input.level ?? '', lvRef: input.lvRef ?? '',
+        sollStart: input.sollStart, sollEnd: input.sollEnd, istStart: input.istStart ?? '', istEnd: input.istEnd ?? '',
+        progress: input.progress ?? 0, status: input.status ?? 'geplant', rowOrder: s.tasks.length + 1, requiredHeads: input.requiredHeads ?? 0
+    };
+    const problems = (0, exports.taskProblems)(task);
+    if (problems.length)
+        throw new RangeError(problems.join('; '));
+    if (s.tasks.some(t => t.planKey === task.planKey))
+        throw new RangeError(`planKey exists: ${task.planKey}`);
+    return { ...s, tasks: [...s.tasks, task] };
+};
+exports.addTask = addTask;
+const updateTask = (s, taskId, patch) => {
+    const t = s.tasks.find(x => x.id === taskId);
+    if (!t)
+        throw new RangeError('unknown task');
+    if (patch.objektId && !s.objekte.some(o => o.id === patch.objektId))
+        throw new RangeError('unknown objekt');
+    const next = { ...t, ...patch };
+    const problems = (0, exports.taskProblems)(next);
+    if (problems.length)
+        throw new RangeError(problems.join('; '));
+    return { ...s, tasks: s.tasks.map(x => x.id === taskId ? next : x) };
+};
+exports.updateTask = updateTask;
+const sollAfterDrag = (t, mode, days) => {
+    if (!Number.isInteger(days))
+        throw new RangeError('whole days only');
+    if (mode === 'move')
+        return { sollStart: (0, exports.addDays)(t.sollStart, days), sollEnd: (0, exports.addDays)(t.sollEnd, days) };
+    if (mode === 'start') {
+        const s = (0, exports.addDays)(t.sollStart, days);
+        return { sollStart: (0, exports.diffDays)(s, t.sollEnd) < 0 ? t.sollEnd : s, sollEnd: t.sollEnd };
+    }
+    const e = (0, exports.addDays)(t.sollEnd, days);
+    return { sollStart: t.sollStart, sollEnd: (0, exports.diffDays)(t.sollStart, e) < 0 ? t.sollStart : e };
+};
+exports.sollAfterDrag = sollAfterDrag;
+const moveSoll = (s, taskId, mode, days) => {
+    const t = s.tasks.find(x => x.id === taskId);
+    if (!t)
+        throw new RangeError('unknown task');
+    if (days === 0)
+        return s;
+    return (0, exports.updateTask)(s, taskId, (0, exports.sollAfterDrag)(t, mode, days));
+};
+exports.moveSoll = moveSoll;
+const findUnderstaffing = (s) => {
+    const out = [];
+    for (const t of s.tasks) {
+        if (!(t.requiredHeads > 0) || t.status === 'ausgeführt')
+            continue;
+        const mine = s.assignments.filter(a => a.taskId === t.id);
+        let cur = null;
+        for (let d = t.sollStart; (0, exports.diffDays)(d, t.sollEnd) >= 0; d = (0, exports.addDays)(d, 1)) {
+            if ((0, exports.weekdayOf)(d) >= 5)
+                continue;
+            const heads = mine.reduce((n, a) => {
+                if ((0, exports.diffDays)(a.from, d) < 0 || (0, exports.diffDays)(d, a.to) < 0)
+                    return n;
+                const r = s.resources.find(x => x.id === a.resourceId);
+                return r && r.type !== 'geraet' ? n + r.headcount : n;
+            }, 0);
+            if (heads < t.requiredHeads) {
+                if (cur) {
+                    cur.to = d;
+                    cur.days += 1;
+                    cur.minAssigned = Math.min(cur.minAssigned, heads);
+                }
+                else
+                    cur = { taskId: t.id, planKey: t.planKey, from: d, to: d, days: 1, required: t.requiredHeads, minAssigned: heads };
+            }
+            else if (cur) {
+                out.push(cur);
+                cur = null;
+            }
+        }
+        if (cur)
+            out.push(cur);
+    }
+    return out;
+};
+exports.findUnderstaffing = findUnderstaffing;
+const removeAssignment = (s, assignmentId) => {
+    if (!s.assignments.some(a => a.id === assignmentId))
+        throw new RangeError('unknown assignment');
+    return { ...s, assignments: s.assignments.filter(a => a.id !== assignmentId) };
+};
+exports.removeAssignment = removeAssignment;
+const suggestPlanKey = (s) => {
+    const max = s.tasks.reduce((m, t) => { const n = /^PV-(\d+)$/.exec(t.planKey); return n ? Math.max(m, Number(n[1])) : m; }, 0);
+    return `PV-${String(max + 1).padStart(3, '0')}`;
+};
+exports.suggestPlanKey = suggestPlanKey;
+const addResource = (s, type, label, headcount = 1, members = []) => {
+    if (!label.trim())
+        throw new RangeError('Ressource ohne Bezeichnung');
+    const names = type === 'geraet' ? [] : members.map(n => n.trim()).filter(Boolean);
+    return { ...s, resources: [...s.resources, { id: (0, ids_ts_1.nextId)('r'), type, label, headcount, ...(names.length ? { members: names } : {}) }] };
+};
+exports.addResource = addResource;
+const assign = (s, taskId, resourceId, from, to, plannedHours = 0) => {
+    if (!s.tasks.some(t => t.id === taskId))
+        throw new RangeError('unknown task');
+    if (!s.resources.some(r => r.id === resourceId))
+        throw new RangeError('unknown resource');
+    if (!(0, exports.isIsoDay)(from) || !(0, exports.isIsoDay)(to) || (0, exports.diffDays)(from, to) < 0)
+        throw new RangeError('Einsatzzeitraum ungültig');
+    return { ...s, assignments: [...s.assignments, { id: (0, ids_ts_1.nextId)('z'), taskId, resourceId, from, to, plannedHours, actualHours: 0 }] };
+};
+exports.assign = assign;
+const findConflicts = (s) => {
+    const out = [];
+    for (const r of s.resources) {
+        const list = s.assignments.filter(a => a.resourceId === r.id);
+        const perDay = new Map();
+        for (const a of list)
+            for (let d = a.from; (0, exports.diffDays)(d, a.to) >= 0; d = (0, exports.addDays)(d, 1))
+                perDay.set(d, [...(perDay.get(d) ?? []), a]);
+        const days = [...perDay.entries()].filter(([, as]) => new Set(as.map(x => x.taskId)).size > 1).map(([d]) => d).sort();
+        let cur = null;
+        for (const d of days) {
+            const ids = [...new Set(perDay.get(d).map(x => x.id))];
+            if (cur && (0, exports.diffDays)(cur.to, d) === 1) {
+                cur.to = d;
+                ids.forEach(i => { if (!cur.assignmentIds.includes(i))
+                    cur.assignmentIds.push(i); });
+            }
+            else {
+                if (cur)
+                    out.push(cur);
+                cur = { resourceId: r.id, from: d, to: d, assignmentIds: ids };
+            }
+        }
+        if (cur)
+            out.push(cur);
+    }
+    return out;
+};
+exports.findConflicts = findConflicts;
+const occupancyOn = (s, resourceId, day) => {
+    const tasks = new Set(s.assignments.filter(a => a.resourceId === resourceId && (0, exports.diffDays)(a.from, day) >= 0 && (0, exports.diffDays)(day, a.to) >= 0).map(a => a.taskId));
+    return tasks.size === 0 ? 'frei' : tasks.size === 1 ? 'verplant' : 'doppelt';
+};
+exports.occupancyOn = occupancyOn;
+const weeklyDisposition = (s, weekStarts) => s.resources.map(r => ({
+    resourceId: r.id,
+    weeks: weekStarts.map(w => {
+        const days = Array.from({ length: 7 }, (_, i) => (0, exports.addDays)(w, i));
+        const occ = days.map(d => (0, exports.occupancyOn)(s, r.id, d));
+        const taskIds = s.tasks
+            .filter(t => s.assignments.some(a => a.resourceId === r.id && a.taskId === t.id && days.some(d => (0, exports.diffDays)(a.from, d) >= 0 && (0, exports.diffDays)(d, a.to) >= 0)))
+            .map(t => t.id);
+        const status = occ.includes('doppelt') ? 'doppelt' : occ.every(x => x === 'frei') ? 'frei' : 'verplant';
+        return { weekStart: w, status, taskIds, freeDays: occ.slice(0, 5).filter(x => x === 'frei').length };
+    })
+}));
+exports.weeklyDisposition = weeklyDisposition;
+const dispositionByObjekt = (s, weekStarts) => {
+    const personal = (0, exports.weeklyDisposition)(s, weekStarts);
+    const groups = s.objekte.map(o => ({ objektId: o.id, name: o.name }));
+    if (s.tasks.some(t => !t.objektId || !s.objekte.some(o => o.id === t.objektId)))
+        groups.push({ objektId: '', name: 'ohne Objekt' });
+    return groups.map(g => {
+        const mine = new Set(s.tasks.filter(t => (g.objektId ? t.objektId === g.objektId : !s.objekte.some(o => o.id === t.objektId))).map(t => t.id));
+        return {
+            ...g,
+            weeks: weekStarts.map((w, i) => ({
+                weekStart: w,
+                entries: personal.flatMap(r => {
+                    const wk = r.weeks[i];
+                    const taskIds = wk.taskIds.filter(id => mine.has(id));
+                    return taskIds.length ? [{ resourceId: r.resourceId, taskIds, status: wk.status }] : [];
+                })
+            }))
+        };
+    });
+};
+exports.dispositionByObjekt = dispositionByObjekt;
+exports.EVENT_NUMBER = /^EV-\d{4}-\d{8}-\d{3,}$/;
+const eventNumber = (s, objektId, day) => {
+    const kom = s.objekte.find(o => o.id === objektId)?.kostenstelle ?? '0000';
+    const prefix = `EV-${kom}-${day.replace(/-/g, '')}-`;
+    let max = 0;
+    for (const e of s.events)
+        if (typeof e.nummer === 'string' && e.nummer.startsWith(prefix))
+            max = Math.max(max, Number.parseInt(e.nummer.slice(prefix.length), 10) || 0);
+    return `${prefix}${String(max + 1).padStart(3, '0')}`;
+};
+exports.eventNumber = eventNumber;
+const withEventNumbers = (s) => {
+    if (s.events.every(e => typeof e.nummer === 'string' && e.nummer !== ''))
+        return s;
+    let working = { ...s, events: s.events.map(e => (typeof e.nummer === 'string' ? e : { ...e, nummer: '' })) };
+    for (const e of s.events) {
+        if (typeof e.nummer === 'string' && e.nummer !== '')
+            continue;
+        const objektId = s.tasks.find(t => t.id === e.taskId)?.objektId;
+        const nummer = (0, exports.eventNumber)(working, objektId, e.from);
+        working = { ...working, events: working.events.map(x => (x.id === e.id ? { ...x, nummer } : x)) };
+    }
+    return working;
+};
+exports.withEventNumbers = withEventNumbers;
+const oneOf = (v, list) => list.includes(v);
+const assessmentProblem = (a) => {
+    if (a.wirkung !== undefined && !oneOf(a.wirkung, exports.WIRKUNGEN))
+        return 'Wirkung ungültig';
+    const w = a.ausweichmoeglichkeit;
+    if (w && (!oneOf(w.vorhanden, exports.VORHANDEN_WERTE) || (w.genutzt !== '' && !oneOf(w.genutzt, exports.GENUTZT_WERTE))))
+        return 'Ausweichmöglichkeit ungültig';
+    const g = a.gegenmassnahme;
+    if (g && [g.moeglich, g.durchgefuehrt, g.wirksam].some(v => v !== '' && !oneOf(v, exports.JA_NEIN_WERTE)))
+        return 'Gegenmaßnahme ungültig';
+    if (a.nachweise?.some(n => !oneOf(n.art, exports.NACHWEIS_ARTEN) || !n.bezeichnung.trim()))
+        return 'Nachweis ungültig (Art aus der Liste, Bezeichnung nötig)';
+    return null;
+};
+const EMPTY_AUSWEICH = { vorhanden: 'Unklar', beschreibung: '', genutzt: '' };
+const EMPTY_GEGEN = { moeglich: '', beschreibung: '', durchgefuehrt: '', wirksam: '' };
+const createEventFromTask = (s, taskId, input, takenOn) => {
+    const t = s.tasks.find(x => x.id === taskId);
+    if (!t)
+        throw new RangeError('unknown task');
+    if (!input.title.trim())
+        throw new RangeError('Ereignis ohne Titel');
+    if (!(0, exports.isIsoDay)(input.from))
+        throw new RangeError('Ereignisbeginn ungültig');
+    if (input.to && (!(0, exports.isIsoDay)(input.to) || (0, exports.diffDays)(input.from, input.to) < 0))
+        throw new RangeError('Ereignisende ungültig');
+    const problem = assessmentProblem(input);
+    if (problem)
+        throw new RangeError(problem);
+    const resources = s.assignments.filter(a => a.taskId === taskId).map(a => {
+        const r = s.resources.find(x => x.id === a.resourceId);
+        return { type: r.type, label: r.label, from: a.from, to: a.to };
+    });
+    const snapshot = {
+        taskId, planKey: t.planKey, title: t.title, area: t.area, level: t.level, lvRef: t.lvRef,
+        sollStart: t.sollStart, sollEnd: t.sollEnd, resources, takenOn
+    };
+    const event = {
+        id: (0, ids_ts_1.nextId)('pe'), nummer: (0, exports.eventNumber)(s, t.objektId, input.from), taskId, snapshot, title: input.title, from: input.from, to: input.to ?? '', istZustand: input.istZustand ?? '', ursache: input.ursache ?? '',
+        wirkung: input.wirkung ?? 'noch nicht beurteilt', ausweichmoeglichkeit: { ...(input.ausweichmoeglichkeit ?? EMPTY_AUSWEICH) },
+        gegenmassnahme: { ...(input.gegenmassnahme ?? EMPTY_GEGEN) }, nachweise: (input.nachweise ?? []).map(n => ({ ...n }))
+    };
+    return { state: { ...s, events: [...s.events, event] }, event };
+};
+exports.createEventFromTask = createEventFromTask;
+const assessEvent = (s, eventId, a) => {
+    const e = s.events.find(x => x.id === eventId);
+    if (!e)
+        throw new RangeError('unknown event');
+    const problem = assessmentProblem(a);
+    if (problem)
+        throw new RangeError(problem);
+    return {
+        ...s,
+        events: s.events.map(x => x.id !== eventId ? x : {
+            ...x,
+            wirkung: a.wirkung ?? x.wirkung,
+            ausweichmoeglichkeit: a.ausweichmoeglichkeit ? { ...a.ausweichmoeglichkeit } : x.ausweichmoeglichkeit,
+            gegenmassnahme: a.gegenmassnahme ? { ...a.gegenmassnahme } : x.gegenmassnahme,
+            nachweise: a.nachweise ? a.nachweise.map(n => ({ ...n })) : x.nachweise
+        })
+    };
+};
+exports.assessEvent = assessEvent;
+const endEvent = (s, eventId, to) => {
+    const e = s.events.find(x => x.id === eventId);
+    if (!e)
+        throw new RangeError('unknown event');
+    if (!(0, exports.isIsoDay)(to) || (0, exports.diffDays)(e.from, to) < 0)
+        throw new RangeError('Ereignisende ungültig');
+    return { ...s, events: s.events.map(x => (x.id === eventId ? { ...x, to } : x)) };
+};
+exports.endEvent = endEvent;
+const DEP_TYPES = ['EA', 'AA', 'EE', 'AE'];
+const wouldCreateCycle = (s, predecessorId, successorId) => {
+    if (predecessorId === successorId)
+        return true;
+    const seen = new Set();
+    const stack = [successorId];
+    while (stack.length) {
+        const cur = stack.pop();
+        if (cur === predecessorId)
+            return true;
+        if (seen.has(cur))
+            continue;
+        seen.add(cur);
+        for (const d of s.dependencies)
+            if (d.predecessorId === cur)
+                stack.push(d.successorId);
+    }
+    return false;
+};
+exports.wouldCreateCycle = wouldCreateCycle;
+const addDependency = (s, predecessorId, successorId, type = 'EA', lagDays = 0) => {
+    if (!s.tasks.some(t => t.id === predecessorId) || !s.tasks.some(t => t.id === successorId))
+        throw new RangeError('unknown task');
+    if (!DEP_TYPES.includes(type))
+        throw new RangeError('Abhängigkeitstyp ungültig');
+    if (!Number.isInteger(lagDays))
+        throw new RangeError('Zeitversatz muss eine ganze Zahl sein');
+    if (predecessorId === successorId)
+        throw new RangeError('Ein Planvorgang kann nicht von sich selbst abhängen');
+    if (s.dependencies.some(d => d.predecessorId === predecessorId && d.successorId === successorId))
+        throw new RangeError('Abhängigkeit besteht bereits');
+    if ((0, exports.wouldCreateCycle)(s, predecessorId, successorId))
+        throw new RangeError('Abhängigkeit würde einen Kreis bilden');
+    return { ...s, dependencies: [...s.dependencies, { id: (0, ids_ts_1.nextId)('d'), predecessorId, successorId, type, lagDays }] };
+};
+exports.addDependency = addDependency;
+const removeDependency = (s, dependencyId) => {
+    if (!s.dependencies.some(d => d.id === dependencyId))
+        throw new RangeError('unknown dependency');
+    return { ...s, dependencies: s.dependencies.filter(d => d.id !== dependencyId) };
+};
+exports.removeDependency = removeDependency;
+const checkDependency = (s, dependencyId) => {
+    const d = s.dependencies.find(x => x.id === dependencyId);
+    if (!d)
+        throw new RangeError('unknown dependency');
+    const p = s.tasks.find(t => t.id === d.predecessorId);
+    const q = s.tasks.find(t => t.id === d.successorId);
+    const [bound, actual] = d.type === 'EA' ? [(0, exports.addDays)(p.sollEnd, 1 + d.lagDays), q.sollStart]
+        : d.type === 'AA' ? [(0, exports.addDays)(p.sollStart, d.lagDays), q.sollStart]
+            : d.type === 'EE' ? [(0, exports.addDays)(p.sollEnd, d.lagDays), q.sollEnd]
+                : [(0, exports.addDays)(p.sollStart, d.lagDays), q.sollEnd];
+    const slackDays = (0, exports.diffDays)(bound, actual);
+    return { dependencyId, earliest: bound, slackDays, ok: slackDays >= 0 };
+};
+exports.checkDependency = checkDependency;
+const downstreamTasks = (s, taskId) => {
+    const out = [];
+    const seen = new Set([taskId]);
+    let frontier = [taskId];
+    while (frontier.length) {
+        const next = [];
+        for (const id of frontier)
+            for (const d of s.dependencies) {
+                if (d.predecessorId === id && !seen.has(d.successorId)) {
+                    seen.add(d.successorId);
+                    next.push(d.successorId);
+                }
+            }
+        for (const id of next)
+            out.push(s.tasks.find(t => t.id === id));
+        frontier = next;
+    }
+    return out;
+};
+exports.downstreamTasks = downstreamTasks;
+
+},
+"src/lv/leistungsstand.js": function (require, exports, module) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.LeistungsstandError = void 0;
+exports.istIsoTag = istIsoTag;
+exports.wirksameEintraege = wirksameEintraege;
+exports.aktuellerLeistungsstand = aktuellerLeistungsstand;
+exports.pruefeEintrag = pruefeEintrag;
+exports.haengeEintragAn = haengeEintragAn;
+exports.leistungsstandAnzeige = leistungsstandAnzeige;
+const zahl = (n) => n.toLocaleString('de-DE', { maximumFractionDigits: 3 });
+function mengenPosition(position) {
+    if (!('typ' in position))
+        return position;
+    return position.typ === 'position' && position.position ? { id: position.id, einheit: position.position.einheit, vertragsmenge: position.position.vertragsmenge } : null;
+}
+class LeistungsstandError extends Error {
+    fehler;
+    constructor(fehler) { super(`Leistungsstand abgelehnt: ${fehler.join('; ')}`); this.name = 'LeistungsstandError'; this.fehler = fehler; }
+}
+exports.LeistungsstandError = LeistungsstandError;
+function istIsoTag(s) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (!m)
+        return false;
+    const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    const date = new Date(Date.UTC(y, mo - 1, d));
+    return date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d;
+}
+function wirksameEintraege(eintraege, positionId) {
+    const own = eintraege.filter(e => e.positionId === positionId);
+    const korrigiert = new Set(own.flatMap(e => (e.korrigiertEintragId ? [e.korrigiertEintragId] : [])));
+    return own.filter(e => !korrigiert.has(e.id));
+}
+const compare = (a, b) => (a.stichtag < b.stichtag ? -1 : a.stichtag > b.stichtag ? 1 : a.erfasstAm < b.erfasstAm ? -1 : a.erfasstAm > b.erfasstAm ? 1 : 0);
+function aktuellerLeistungsstand(eintraege, positionId) {
+    let best = null;
+    for (const e of wirksameEintraege(eintraege, positionId))
+        if (best === null || compare(e, best) >= 0)
+            best = e;
+    return best;
+}
+function pruefeEintrag(knoten, neu, vorhanden, heute) {
+    const fehler = [], warnungen = [];
+    const position = mengenPosition(knoten);
+    if (!position) {
+        fehler.push('Ein Leistungsstand gehört nur zu einer Position');
+        return { fehler, warnungen };
+    }
+    if (neu.positionId !== position.id)
+        fehler.push('Der Eintrag verweist auf eine andere Position');
+    if (!istIsoTag(neu.stichtag))
+        fehler.push('Stichtag ist kein gültiges Datum (JJJJ-MM-TT)');
+    if (typeof neu.menge !== 'number' || !Number.isFinite(neu.menge) || neu.menge < 0)
+        fehler.push('Menge muss eine Zahl von 0 an sein');
+    if (neu.erfasstDurch.trim() === '')
+        fehler.push('Es fehlt, wer den Stand erfasst hat');
+    if (Number.isNaN(Date.parse(neu.erfasstAm)))
+        fehler.push('Zeitpunkt der Erfassung ist ungültig');
+    if (neu.korrigiertEintragId !== null && !vorhanden.some(e => e.id === neu.korrigiertEintragId && e.positionId === position.id)) {
+        fehler.push('Der korrigierte Eintrag gehört nicht zu dieser Position oder ist unbekannt');
+    }
+    if (fehler.length)
+        return { fehler, warnungen };
+    const einheit = position.einheit;
+    if (istIsoTag(heute) && neu.stichtag > heute)
+        warnungen.push({ code: 'stichtag-in-zukunft', message: `Stichtag ${neu.stichtag} liegt nach heute (${heute})` });
+    const davor = wirksameEintraege(vorhanden, position.id)
+        .filter(e => e.id !== neu.korrigiertEintragId && e.stichtag <= neu.stichtag)
+        .sort(compare).at(-1);
+    if (davor && neu.menge < davor.menge) {
+        warnungen.push({ code: 'ruecklaeufig', message: `Der kumulierte Stand sinkt von ${zahl(davor.menge)} (${davor.stichtag}) auf ${zahl(neu.menge)} ${einheit}` });
+    }
+    return { fehler, warnungen };
+}
+function haengeEintragAn(position, vorhanden, eintrag, heute) {
+    if (vorhanden.some(e => e.id === eintrag.id))
+        throw new LeistungsstandError(['Die Eintrag-ID gibt es schon']);
+    const { id: _id, ...entwurf } = eintrag;
+    const { fehler, warnungen } = pruefeEintrag(position, entwurf, vorhanden, heute);
+    if (fehler.length)
+        throw new LeistungsstandError(fehler);
+    return { eintraege: [...vorhanden, { ...eintrag }], warnungen };
+}
+function leistungsstandAnzeige(knoten, eintraege) {
+    const position = mengenPosition(knoten);
+    if (!position)
+        throw new RangeError('Nur eine Position hat einen Leistungsstand');
+    const aktuell = aktuellerLeistungsstand(eintraege, position.id);
+    const vm = position.vertragsmenge;
+    return {
+        menge: aktuell?.menge ?? null, stichtag: aktuell?.stichtag ?? null, einheit: position.einheit, vertragsmenge: vm,
+        prozent: aktuell && vm > 0 ? (aktuell.menge / vm) * 100 : null,
+    };
+}
+
+},
+"src/lv/nachtrag.js": function (require, exports, module) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.istVersendet = exports.NachtragError = void 0;
+exports.pruefeNachtragEingabe = pruefeNachtragEingabe;
+exports.erzeugeNachtragsposition = erzeugeNachtragsposition;
+exports.gruppiereNachtraege = gruppiereNachtraege;
+exports.bearbeiteNachtragsposition = bearbeiteNachtragsposition;
+exports.entferneNachtragsposition = entferneNachtragsposition;
+exports.nummeriereNachtragNeu = nummeriereNachtragNeu;
+exports.versendeNachtrag = versendeNachtrag;
+exports.nimmVersandZurueck = nimmVersandZurueck;
+exports.pruefeNachtragAenderung = pruefeNachtragAenderung;
+class NachtragError extends Error {
+    fehler;
+    constructor(fehler) { super(`Nachtragsposition abgelehnt: ${fehler.join('; ')}`); this.name = 'NachtragError'; this.fehler = fehler; }
+}
+exports.NachtragError = NachtragError;
+const hoechsterNachtrag = (vorhandene) => vorhandene.reduce((m, p) => Math.max(m, p.nachtragNr), 0);
+const istVersendet = (vorhandene, nachtragNr) => vorhandene.some(p => p.nachtragNr === nachtragNr && p.status === 'VERSENDET');
+exports.istVersendet = istVersendet;
+function pruefeNachtragEingabe(vorhandene, e) {
+    const out = [];
+    if (e.nachtrag !== 'neu') {
+        const max = hoechsterNachtrag(vorhandene);
+        if (!Number.isInteger(e.nachtrag) || e.nachtrag < 1 || e.nachtrag > max)
+            out.push(`Nachtrag ${String(e.nachtrag)} gibt es nicht (vorhanden: ${max === 0 ? 'keiner' : `1 bis ${max}`})`);
+        else if ((0, exports.istVersendet)(vorhandene, e.nachtrag))
+            out.push(`Nachtrag ${e.nachtrag} ist versendet; neue Positionen kommen in einen neuen Nachtrag`);
+    }
+    if (e.kurztext.trim() === '')
+        out.push('Der Kurztext fehlt');
+    if (e.einheit.trim() === '')
+        out.push('Die Einheit fehlt');
+    if (e.angelegtDurch.trim() === '')
+        out.push('Es fehlt, wer die Position anlegt');
+    if (!Number.isFinite(e.angebotsmenge) || e.angebotsmenge < 0)
+        out.push('Die Menge muss eine Zahl von 0 oder größer sein');
+    if (e.ep !== undefined && e.ep !== null && (!Number.isFinite(e.ep) || e.ep < 0))
+        out.push('Der Einzelpreis muss eine Zahl von 0 oder größer sein');
+    return out;
+}
+function erzeugeNachtragsposition(kommission, vorhandene, e, id) {
+    const fehler = pruefeNachtragEingabe(vorhandene, e);
+    if (fehler.length)
+        throw new NachtragError(fehler);
+    const nachtragNr = e.nachtrag === 'neu' ? hoechsterNachtrag(vorhandene) + 1 : e.nachtrag;
+    const positionNr = vorhandene.filter(p => p.nachtragNr === nachtragNr).reduce((m, p) => Math.max(m, p.positionNr), 0) + 1;
+    return {
+        id, kommission, nachtragNr, positionNr, kurztext: e.kurztext.trim(), langtext: e.langtext.trim(), einheit: e.einheit.trim(),
+        angebotsmenge: e.angebotsmenge, ep: e.ep ?? null, status: 'ENTWURF', angelegtAm: e.angelegtAm, angelegtDurch: e.angelegtDurch.trim(),
+    };
+}
+function gruppiereNachtraege(vorhandene) {
+    const nummern = [...new Set(vorhandene.map(p => p.nachtragNr))].sort((a, b) => a - b);
+    return nummern.map(nachtragNr => ({ nachtragNr, positionen: vorhandene.filter(p => p.nachtragNr === nachtragNr).sort((a, b) => a.positionNr - b.positionNr) }));
+}
+const VERSAND = ['versendetAm', 'versendetDurch'];
+const ZURUECK = ['versandZurueckAm', 'versandZurueckDurch'];
+const ohne = (p, felder) => Object.fromEntries(Object.entries(p).filter(([k]) => !felder.includes(k)));
+const wirf = (...fehler) => { throw new NachtragError(fehler); };
+const finde = (alle, id) => alle.find(p => p.id === id) ?? wirf('Die Position gibt es nicht');
+const sperre = (alle, p) => { if ((0, exports.istVersendet)(alle, p.nachtragNr))
+    wirf(`Nachtrag ${p.nachtragNr} ist versendet; seine Positionen ändern sich nicht mehr`); };
+function pruefeFelder(f) {
+    const out = [];
+    if (f.kurztext.trim() === '')
+        out.push('Der Kurztext fehlt');
+    if (f.einheit.trim() === '')
+        out.push('Die Einheit fehlt');
+    if (!Number.isFinite(f.angebotsmenge) || f.angebotsmenge < 0)
+        out.push('Die Menge muss eine Zahl von 0 oder größer sein');
+    if (f.ep !== undefined && f.ep !== null && (!Number.isFinite(f.ep) || f.ep < 0))
+        out.push('Der Einzelpreis muss eine Zahl von 0 oder größer sein');
+    return out;
+}
+function bearbeiteNachtragsposition(alle, id, felder, ziel) {
+    const p = finde(alle, id);
+    sperre(alle, p);
+    const fehler = pruefeFelder(felder);
+    let nachtragNr = p.nachtragNr, positionNr = p.positionNr;
+    if (ziel !== undefined && ziel !== p.nachtragNr) {
+        const max = hoechsterNachtrag(alle);
+        if (ziel === 'neu') {
+            nachtragNr = max + 1;
+            positionNr = 1;
+        }
+        else if (!Number.isInteger(ziel) || ziel < 1 || ziel > max || !alle.some(x => x.nachtragNr === ziel))
+            fehler.push(`Nachtrag ${String(ziel)} gibt es nicht`);
+        else if ((0, exports.istVersendet)(alle, ziel))
+            fehler.push(`Nachtrag ${ziel} ist versendet; neue Positionen kommen in einen neuen Nachtrag`);
+        else {
+            nachtragNr = ziel;
+            positionNr = alle.filter(x => x.nachtragNr === ziel).reduce((m, x) => Math.max(m, x.positionNr), 0) + 1;
+        }
+    }
+    if (fehler.length)
+        throw new NachtragError(fehler);
+    return alle.map(x => (x.id !== id ? { ...x } : {
+        ...(nachtragNr === x.nachtragNr ? x : ohne(x, ZURUECK)), nachtragNr, positionNr, kurztext: felder.kurztext.trim(), langtext: felder.langtext.trim(), einheit: felder.einheit.trim(), angebotsmenge: felder.angebotsmenge, ep: felder.ep ?? null,
+    }));
+}
+function entferneNachtragsposition(alle, id, mitLeistungsstand) {
+    const p = finde(alle, id);
+    sperre(alle, p);
+    if (mitLeistungsstand.has(id))
+        wirf('Die Position hat einen Leistungsstand und wird nicht gelöscht');
+    return alle.filter(x => x.id !== id).map(x => ({ ...x }));
+}
+function nummeriereNachtragNeu(alle, nachtragNr) {
+    const inGruppe = alle.filter(p => p.nachtragNr === nachtragNr).sort((a, b) => a.positionNr - b.positionNr);
+    if (inGruppe.length === 0)
+        wirf(`Nachtrag ${nachtragNr} gibt es nicht`);
+    sperre(alle, inGruppe[0]);
+    const neu = new Map(inGruppe.map((p, i) => [p.id, i + 1]));
+    return alle.map(p => ({ ...p, positionNr: neu.get(p.id) ?? p.positionNr }));
+}
+function versendeNachtrag(alle, nachtragNr, durch, am) {
+    const inGruppe = alle.filter(p => p.nachtragNr === nachtragNr);
+    if (inGruppe.length === 0)
+        wirf(`Nachtrag ${nachtragNr} gibt es nicht`);
+    sperre(alle, inGruppe[0]);
+    if (durch.trim() === '')
+        wirf('Es fehlt, wer den Nachtrag als versendet markiert');
+    return alle.map(p => (p.nachtragNr === nachtragNr ? { ...ohne(p, ZURUECK), status: 'VERSENDET', versendetAm: am, versendetDurch: durch.trim() } : { ...p }));
+}
+function nimmVersandZurueck(alle, nachtragNr, durch, am) {
+    if (!(0, exports.istVersendet)(alle, nachtragNr))
+        wirf(`Nachtrag ${nachtragNr} ist nicht als versendet markiert`);
+    if (durch.trim() === '')
+        wirf('Es fehlt, wer den Versand zurücknimmt');
+    return alle.map(p => (p.nachtragNr === nachtragNr ? { ...ohne(p, VERSAND), status: 'ENTWURF', versandZurueckAm: am, versandZurueckDurch: durch.trim() } : { ...p }));
+}
+const gleich = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+const inhalt = (p) => ohne({ ...p, ep: p.ep ?? null }, ['status', ...VERSAND, ...ZURUECK]);
+const istRuecknahme = (a, n) => n.status === 'ENTWURF' && Boolean(n.versandZurueckAm) && Boolean(n.versandZurueckDurch?.trim()) && n.versendetAm === undefined && n.versendetDurch === undefined
+    && gleich(inhalt(a), inhalt(n));
+function pruefeNachtragAenderung(alt, neu, mitLeistungsstand) {
+    const neuNachId = new Map(neu.map(p => [p.id, p]));
+    for (const a of alt) {
+        const n = neuNachId.get(a.id);
+        if (!n) {
+            if (a.status === 'VERSENDET')
+                return `Die versendete Position ${a.nachtragNr}.${a.positionNr} darf nicht entfernt werden`;
+            if (mitLeistungsstand.has(a.id))
+                return `Die Position ${a.nachtragNr}.${a.positionNr} hat einen Leistungsstand und darf nicht entfernt werden`;
+            continue;
+        }
+        if (a.status === 'VERSENDET' && !gleich(a, n) && !istRuecknahme(a, n))
+            return `Die versendete Position ${a.nachtragNr}.${a.positionNr} darf nicht geändert werden`;
+        if (a.status === 'ENTWURF' && n.status === 'VERSENDET' && JSON.stringify(inhalt(a)) !== JSON.stringify(inhalt(n)))
+            return `Beim Versenden darf sich Position ${a.nachtragNr}.${a.positionNr} nicht ändern`;
+    }
+    const altIds = new Set(alt.map(p => p.id));
+    for (const n of neu) {
+        if (n.status === 'VERSENDET' && !altIds.has(n.id))
+            return `Die Position ${n.nachtragNr}.${n.positionNr} kann nicht neu und versendet sein`;
+    }
+    for (const nr of new Set(alt.filter(p => p.status === 'VERSENDET').map(p => p.nachtragNr))) {
+        if (!alt.some(a => a.nachtragNr === nr && neuNachId.get(a.id)?.status === 'ENTWURF'))
+            continue;
+        const g = neu.filter(p => p.nachtragNr === nr);
+        if (g.some(p => p.status === 'VERSENDET'))
+            return `Nachtrag ${nr} ist nur zum Teil versendet`;
+        if (g.some(p => !altIds.has(p.id)) || g.length !== alt.filter(p => p.nachtragNr === nr).length)
+            return `Beim Zurücknehmen von Nachtrag ${nr} darf keine Position dazukommen oder fehlen`;
+    }
+    for (const nr of new Set(neu.map(p => p.nachtragNr))) {
+        const g = neu.filter(p => p.nachtragNr === nr);
+        const gesendet = g.filter(p => p.status === 'VERSENDET').length;
+        if (gesendet !== 0 && gesendet !== g.length)
+            return `Nachtrag ${nr} ist nur zum Teil versendet`;
+        if (gesendet === g.length)
+            for (const p of g) {
+                const a = alt.find(x => x.id === p.id);
+                if (a && a.status === 'ENTWURF' && alt.some(x => x.nachtragNr === nr && x.status === 'ENTWURF' && !neuNachId.has(x.id)))
+                    return `Beim Versenden von Nachtrag ${nr} fehlt eine Position`;
+            }
+    }
+    return null;
+}
+
 }
 };
   const cache = {};
@@ -690,5 +1498,5 @@ exports.PERIOD_LABELS = [
     defs[id]((spec) => load(resolve(id, spec)), module.exports, module);
     return module.exports;
   }
-  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:8936af5b1f6e8a58" }));
+  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:e6e15686528fcd2a" }));
 })();
