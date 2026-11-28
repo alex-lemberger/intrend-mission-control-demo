@@ -398,3 +398,10 @@ Erwartet: genau fünf statische Dateien unter `site/`, keine Symlinks und gülti
 - [x] Lokal: Workflow-Prüfung nachgestellt (sauber), SPFx-Unit-Tests 489/489, Typprüfung sauber, Planer 33/33, Stundenzettel 15/15, Store 21/21, UI-Tests 63/63, Integrationstests 63/63 (privat) und 64/64 (öffentliches Paket).
 - [x] GitHub-Pages-Lauf `45797353632` (Commit `aca170d`) erfolgreich; SHA-256 aller 15 Dateien stimmt mit `site/` überein; Release-Token `2026-11-26-s68`; Headless-Chrome-Smoke auf der Live-URL sauber. Die beiden Korrekturen wurden auf der Live-URL **nicht** durchgeklickt. Das Öffnen der Liste hat der Nutzer lokal bestätigt; Safari / iPhone nicht geprüft. Kein Beschluss und keine Freigabe durch Peter.
 
+
+## s69, 2026-11-28 (Versand zurücknehmen, neuer Name der Ansicht) — veröffentlicht auf ausdrückliche Anweisung des Nutzers
+
+- [x] Geänderte Dateien: `site/index.html`, `site/vendor/lv.bundle.js`. Dateiliste unverändert (15 Dateien).
+- [x] Inhalt: Die Ansicht heißt „Projekt Planungs- und Leistungsbestand“ (Menü weiter „Projekt-PLS“). Ein als versendet markierter Nachtrag lässt sich in zwei Klicks zurücknehmen; Person und Zeitpunkt werden vermerkt. Versenden und Zurücknehmen stehen unter der erfundenen Person „Demo-Geschäftsführung“ mit Hinweis; es wird keine Rolle geprüft und nichts gesendet. Alles erfunden, kein neuer Speicherschlüssel.
+- [x] Lokal: Workflow-Prüfung nachgestellt (sauber), SPFx-Unit-Tests 497/497, Typprüfung sauber, LV-Browserprüfung 32/32, Planer 33/33, Stundenzettel 15/15, Store 21/21, UI-Tests 63/63, Integrationstests 63/63 (privat) und 64/64 (öffentliches Paket).
+- [x] GitHub-Pages-Lauf `46155550198` (Commit `317a010`) erfolgreich; SHA-256 aller 15 Dateien stimmt mit `site/` überein; Release-Token `2026-11-28-s69` in 13 Verweisen; Headless-Chrome-Smoke auf der Live-URL sauber. Das Leistungsverzeichnis wurde auf der Live-URL **nicht** durchgeklickt; Safari / iPhone nicht geprüft. Kein Beschluss und keine Freigabe.
