@@ -1,4 +1,4 @@
-/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:350a340b4cff43da, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/state/projekt-pult.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/behinderung/wording.js, src/planner/plan.js, src/lv/leistungsstand.js, src/lv/nachtrag.js.
+/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:a10f4ca4db19343d, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/state/projekt-pult.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/behinderung/wording.js, src/planner/plan.js, src/lv/leistungsstand.js, src/lv/nachtrag.js.
  * Rebuild: node mission-control-spfx/scripts/build-classic-bundle.mjs --entry ac01-core <this file>
  * Synthetic prototype. Templates, hours and checks are drafts, not approved rules. */
 (function () {
@@ -769,7 +769,7 @@ exports.PERIOD_LABELS = [
 "src/planner/plan.js": function (require, exports, module) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.downstreamTasks = exports.checkDependency = exports.removeDependency = exports.addDependency = exports.wouldCreateCycle = exports.endEvent = exports.assessEvent = exports.createEventFromTask = exports.withEventNumbers = exports.eventNumber = exports.EVENT_NUMBER = exports.dispositionByObjekt = exports.weeklyDisposition = exports.occupancyOn = exports.findConflicts = exports.assign = exports.addResource = exports.suggestPlanKey = exports.removeAssignment = exports.findUnderstaffing = exports.moveSoll = exports.sollAfterDrag = exports.updateTask = exports.addTask = exports.addObjekt = exports.taskProblems = exports.emptyPlan = exports.barOnAxis = exports.buildAxis = exports.mondayOf = exports.isoWeek = exports.weekdayOf = exports.diffDays = exports.addDays = exports.isIsoDay = exports.NACHWEIS_ARTEN = exports.JA_NEIN_WERTE = exports.GENUTZT_WERTE = exports.VORHANDEN_WERTE = exports.WIRKUNGEN = exports.parseMemberNames = exports.resourceDisplayName = exports.OBJEKT_NAME = void 0;
+exports.downstreamTasks = exports.checkDependency = exports.removeDependency = exports.addDependency = exports.wouldCreateCycle = exports.endEvent = exports.assessEvent = exports.createEventFromTask = exports.withEventNumbers = exports.eventNumber = exports.EVENT_NUMBER = exports.dispositionByObjekt = exports.weeklyDisposition = exports.occupancyOn = exports.findConflicts = exports.changeAssignment = exports.setAssignmentRange = exports.assignDay = exports.assign = exports.addResource = exports.suggestPlanKey = exports.removeAssignment = exports.findUnderstaffing = exports.moveSoll = exports.sollAfterDrag = exports.updateTask = exports.addTask = exports.addObjekt = exports.taskProblems = exports.emptyPlan = exports.barOnAxis = exports.buildAxis = exports.mondayOf = exports.isoWeek = exports.weekdayOf = exports.diffDays = exports.addDays = exports.isIsoDay = exports.NACHWEIS_ARTEN = exports.JA_NEIN_WERTE = exports.GENUTZT_WERTE = exports.VORHANDEN_WERTE = exports.WIRKUNGEN = exports.parseMemberNames = exports.resourceDisplayName = exports.OBJEKT_NAME = void 0;
 const ids_ts_1 = require("../core/ids.js");
 exports.OBJEKT_NAME = /^(\d{4}) (\S.*)$/;
 const resourceDisplayName = (r, maxNames = 3) => {
@@ -1003,6 +1003,26 @@ const assign = (s, taskId, resourceId, from, to, plannedHours = 0) => {
     return { ...s, assignments: [...s.assignments, { id: (0, ids_ts_1.nextId)('z'), taskId, resourceId, from, to, plannedHours, actualHours: 0 }] };
 };
 exports.assign = assign;
+const assignDay = (s, taskId, resourceId, day) => s.assignments.some(a => a.taskId === taskId && a.resourceId === resourceId && (0, exports.diffDays)(a.from, day) >= 0 && (0, exports.diffDays)(day, a.to) >= 0) ? s : (0, exports.assign)(s, taskId, resourceId, day, day);
+exports.assignDay = assignDay;
+const setAssignmentRange = (s, assignmentId, from, to) => {
+    if (!s.assignments.some(a => a.id === assignmentId))
+        throw new RangeError('unknown assignment');
+    if (!(0, exports.isIsoDay)(from) || !(0, exports.isIsoDay)(to) || (0, exports.diffDays)(from, to) < 0)
+        throw new RangeError('Einsatzzeitraum ungültig');
+    return { ...s, assignments: s.assignments.map(a => (a.id === assignmentId ? { ...a, from, to } : a)) };
+};
+exports.setAssignmentRange = setAssignmentRange;
+const changeAssignment = (s, assignmentId, mode, days) => {
+    const a = s.assignments.find(x => x.id === assignmentId);
+    if (!a)
+        throw new RangeError('unknown assignment');
+    if (days === 0)
+        return s;
+    const n = (0, exports.sollAfterDrag)({ sollStart: a.from, sollEnd: a.to }, mode, days);
+    return (0, exports.setAssignmentRange)(s, assignmentId, n.sollStart, n.sollEnd);
+};
+exports.changeAssignment = changeAssignment;
 const findConflicts = (s) => {
     const out = [];
     for (const r of s.resources) {
@@ -1537,5 +1557,5 @@ function pruefeNachtragAenderung(alt, neu, mitLeistungsstand) {
     defs[id]((spec) => load(resolve(id, spec)), module.exports, module);
     return module.exports;
   }
-  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:350a340b4cff43da" }));
+  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:a10f4ca4db19343d" }));
 })();
