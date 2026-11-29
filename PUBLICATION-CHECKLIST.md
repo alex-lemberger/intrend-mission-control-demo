@@ -426,3 +426,10 @@ Erwartet: genau fünf statische Dateien unter `site/`, keine Symlinks und gülti
 - [x] Inhalt: Baustelle, Leistungsbestand und Planer eines erfundenen Projekts gleichzeitig; Umschalter „Planer groß“ / „LV groß“; Kolonnen und Geräte über den Leistungen. Alles erfunden, kein neuer Speicherschlüssel. Ziehen von Kolonnen ist **nicht** enthalten.
 - [x] Lokal: Workflow-Prüfung nachgestellt (sauber), SPFx-Unit-Tests 505/505, Typprüfung sauber, Planer 39/39, Stundenzettel 15/15, Store 21/21, UI-Tests 63/63, Integrationstests 66/66 (privat) und 67/67 (öffentliches Paket); LV-Browserprüfung vorab 37/37.
 - [x] GitHub-Pages-Lauf `46298093542` (Commit `542cd16`) erfolgreich; SHA-256 aller 15 Dateien stimmt mit `site/` überein; Release-Token `2026-11-29-s72` in 13 Verweisen; Headless-Chrome-Smoke auf der Live-URL sauber. Die Gesamtansicht wurde auf der Live-URL **nicht** durchgeklickt; Safari / iPhone nicht geprüft. Kein Beschluss und keine Freigabe.
+
+## s73, 2026-11-29 (Kolonnen auf eine Leistung ziehen) — veröffentlicht auf ausdrückliche Anweisung des Nutzers
+
+- [x] Geänderte Dateien: `site/index.html`, `site/vendor/ac01-core.bundle.js`, `site/vendor/planner.bundle.js`. Dateiliste unverändert (15 Dateien).
+- [x] Inhalt: Ein Ressourcenname lässt sich auf eine Leistung ziehen (= ein Tag); die Einsatzbalken lassen sich strecken, verschieben, bearbeiten und entfernen; ein Klick auf den Namen ist der Weg ohne Ziehen. Alles erfunden, kein neuer Speicherschlüssel.
+- [x] Lokal: Workflow-Prüfung nachgestellt (sauber), SPFx-Unit-Tests 507/507, Typprüfung sauber, Planer 42/42, Stundenzettel 15/15, Store 21/21, UI-Tests 63/63, Integrationstests 66/66 (privat) und 67/67 (öffentliches Paket); LV-Browserprüfung vorab 37/37.
+- [x] GitHub-Pages-Lauf `46315711200` (Commit `502f446`) erfolgreich; SHA-256 aller 15 Dateien stimmt mit `site/` überein; Release-Token `2026-11-29-s73` in 13 Verweisen; Headless-Chrome-Smoke auf der Live-URL sauber. Das Ziehen wurde auf der Live-URL **nicht** ausprobiert; Touch-Gerät, Screenreader, Safari / iPhone nicht geprüft; kein unabhängiges Review. Kein Beschluss und keine Freigabe.
