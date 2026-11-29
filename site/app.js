@@ -115,12 +115,17 @@ function alignDetailColumnsOnce() {
 }
 { const list = document.getElementById('wd-list'); if (list && 'ResizeObserver' in window) new ResizeObserver(() => alignDetailColumns()).observe(list); }
 
-// Gesamtansicht = Projekt-Pult: channels with numbers for ONE project, the chosen channel's existing view below.
-// Only on a wide screen with a mouse (the entry is hidden elsewhere, see styles.css). The numbers come from the core (projektPult).
+// Gesamtansicht (design 2026-11-29, layout B): Baustelle, Leistungsbestand and Planer of ONE project at the same time.
+// Only on a wide screen with a mouse (the entry is hidden elsewhere, see styles.css). The two modules are the same instances as in their own
+// views, switched to a dense mode; what counts and what matches comes from the core (pultSignale, positionZuLvRef).
 const OVERVIEW_QUERY = '(min-width: 1280px) and (pointer: fine)';
-const PULT = { kommission: '7001', projectId: 'p7001' };
-const PULT_VIEWS = { planung: 'planner', baustelle: 'dashboard', leistung: 'lv', nachtrag: 'lv' };
-let pultKanal = 'planung', pultTimer = 0, pultToken = 0, pultObserved = false;
+const PULT = { kommission: '7001', projectId: 'p7001', praefix: '7001 ' };
+const PULT_IDS = ['overview-view', 'pult-baustelle-view', 'planner-view', 'lv-view'];
+let pultTimer = 0, pultToken = 0, pultObserved = false;
+/** Split of the Gesamtansicht: 'planer' (large planner with Kolonnen) or 'lv'. Kept until reload, never stored. */
+let pultTeilung = 'planer';
+/** What the last refresh read: used to match a position with its Vorgänge without waiting. */
+let pultDaten = { tasks: [], positionen: [], signale: [] };
 window.matchMedia(OVERVIEW_QUERY).addEventListener('change', e => { if (!e.matches && state.view === 'overview') switchView('dashboard'); });
 function switchView(view, { confirmed = false } = {}) {
   if (view === 'overview' && !window.matchMedia(OVERVIEW_QUERY).matches) view = 'dashboard';
@@ -128,17 +133,17 @@ function switchView(view, { confirmed = false } = {}) {
   if(state.view==='field' && view!=='field' && formDirty && !window.confirm('Ungespeicherte Änderungen verwerfen?')) return;
   if(view!=='dashboard'){ $('#save-confirmation').hidden=true; $('#open-notice').hidden=true; }
   state.view = view;
-  document.querySelectorAll('.view').forEach(el => el.hidden = view === 'overview' ? el.id !== 'overview-view' && el.id !== `${PULT_VIEWS[pultKanal]}-view` : el.id !== `${view}-view`);
+  document.querySelectorAll('.view').forEach(el => el.hidden = view === 'overview' ? !PULT_IDS.includes(el.id) : el.id !== `${view}-view`);
   if (view === 'overview') document.body.dataset.layout = 'overview'; else delete document.body.dataset.layout;
   document.querySelectorAll('[data-view]').forEach(el => { const on = el.dataset.view===view; el.classList.toggle('active',on); if(el.matches('.nav-item,.mobile-nav button')){ if(on) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); } });
   renderCrumbs();
-  if(view==='dashboard' || view==='overview') renderDashboard();
+  if(view==='dashboard') renderDashboard();
   if(view==='detail') renderDetail();
   if(view==='draft') renderDraft();
   if(view==='timesheet') TimesheetView.render();
   if(view==='planner' || view==='overview') renderPlanner();
   if(view==='lv' || view==='overview') renderLv();
-  if (view === 'overview') renderPult();
+  if (view === 'overview') renderPult(); else pultVerlassen();
   renderDraftNotices();
   renderEditorTitle();
   const route =view === 'ac01' ? '#ac01' : window.location.href.split('#')[0];
@@ -163,7 +168,9 @@ function mountPlannerCase(key, lead) {
   const chosen = PA.planCase(key);
   plannerCaseKey = chosen.key;
   const opts = PA.plannerCaseOptions(chosen.key, { persist: true });
+  opts.onAuswahl = taskId => waehleVorgang(taskId);
   plannerApi = PA.mountPlanner(plannerMount, Object.assign({ scheme: 'light' }, opts));
+  if (state.view === 'overview') plannerApi.setKompakt(true, { objektPraefix: PULT.praefix });
   for (const b of document.querySelectorAll('#planner-case button')) b.setAttribute('aria-pressed', String(b.dataset.case === chosen.key));
   const keeps = opts.persistent
     ? ' Dieses Beispiel merkt sich seinen Stand in diesem Browser; „Beispiel zurücksetzen“ stellt den Ausgangsstand wieder her. Bitte nur erfundene Daten eingeben.'
@@ -214,7 +221,7 @@ function renderLv() {
   const style = document.createElement('style'); style.textContent = window.LvApp.css;
   const mount = document.createElement('div');
   sr.append(style, mount);
-  lvApi = window.LvApp.mountLv(mount, { scheme: 'light', persist: true });
+  lvApi = window.LvApp.mountLv(mount, { scheme: 'light', persist: true, onAuswahl: id => waehlePosition(id) });
 }
 // Title and lead of the editor follow the saved day it holds: "erfassen" for a new day, "bearbeiten" for a saved day.
 function renderEditorTitle() {
@@ -373,45 +380,83 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && wdClearArmed) wdDisarmClear(); });
 document.addEventListener('focusout', e => { if (wdClearArmed && e.target.id === 'wd-clear') wdDisarmClear(); });
-// The board: show the chosen channel, make sure its modules exist, then keep the numbers current while a module changes.
+// The Pult: switch both modules to the dense mode, then keep signals and days current while a module changes.
 function renderPult() {
   renderPlanner(); renderLv();                                   // the LV repository exists only once the module is mounted
-  if (pultKanal === 'planung' && plannerCaseKey !== 'demo') mountPlannerCase('demo');   // the example that holds project 7001
-  for (const b of document.querySelectorAll('.pult-ch')) b.setAttribute('aria-pressed', String(b.dataset.channel === pultKanal));
-  for (const v of new Set(Object.values(PULT_VIEWS))) $(`#${v}-view`).hidden = v !== PULT_VIEWS[pultKanal];
-  $('#pult-open').dataset.view = PULT_VIEWS[pultKanal];
+  if (plannerCaseKey !== 'demo') mountPlannerCase('demo');       // the example that holds project 7001
+  teile(pultTeilung);
+  lvApi?.setKompakt(true);
   if (!pultObserved) {
     pultObserved = true;
-    const observer = new MutationObserver(() => { clearTimeout(pultTimer); pultTimer = setTimeout(renderPultZahlen, 120); });
-    for (const target of [$('#lv-host').shadowRoot, $('#planner-host').shadowRoot, $('#wd-list')]) if (target) observer.observe(target, { subtree: true, childList: true, characterData: true });
+    const observer = new MutationObserver(() => { clearTimeout(pultTimer); pultTimer = setTimeout(refreshPult, 120); });
+    for (const target of [$('#lv-host').shadowRoot, $('#planner-host').shadowRoot]) if (target) observer.observe(target, { subtree: true, childList: true, characterData: true });
   }
-  renderPultZahlen();
+  refreshPult();
 }
-for (const b of document.querySelectorAll('.pult-ch')) b.addEventListener('click', () => { pultKanal = b.dataset.channel; renderPult(); });
+function pultVerlassen() { delete document.body.dataset.pult; plannerApi?.setKompakt(false); lvApi?.setKompakt(false); }
+function teile(teilung) {
+  pultTeilung = teilung;
+  document.body.dataset.pult = teilung;
+  document.querySelectorAll('[data-teilung]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.teilung === teilung)));
+  plannerApi?.setKompakt(true, { objektPraefix: PULT.praefix, ressourcen: teilung === 'planer' });
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-teilung]'); if (b && state.view === 'overview') teile(b.dataset.teilung); });
 const mehr = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
-const euro = n => `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
-async function renderPultZahlen() {
+const kurzDatum = iso => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
+const SIGNAL = {
+  'ereignis': ['bad', n => mehr(n, 'Ereignis', 'Ereignisse')],
+  'doppelbelegung': ['warn', n => mehr(n, 'Doppelbelegung', 'Doppelbelegungen')],
+  'unterbesetzung': ['warn', n => mehr(n, 'Unterbesetzung', 'Unterbesetzungen')],
+  'nachtrag-entwurf': ['warn', n => `Nachtrag: ${n} Entwurf`],
+  'nachtrag-versendet': ['ok', n => `Nachtrag: ${n} versendet`],
+  'offen': ['warn', n => `${n} zu klären`],
+};
+/** Writes only when something changed, so a button that has the focus is not replaced under the user. */
+function setzeHtml(el, html) { if (el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; } }
+async function refreshPult() {
   if (state.view !== 'overview') return;
   const token = ++pultToken;
-  const plan = window.PlannerApp ? (await window.PlannerApp.plannerCaseOptions('demo', { persist: true }).repository.load()).state : null;
+  const plan = plannerApi ? plannerApi.plan() : null;           // the instance on the screen: a fresh example has new ids on every load
   const repo = lvApi ? lvApi.repository() : null;
   const bestand = repo ? await repo.ladeBestand(PULT.kommission) : null;
   const nachtraege = repo && bestand ? await repo.ladeNachtragspositionen(PULT.kommission) : [];
   const tage = (await WorkdayStore.store.list()).filter(r => r.projectId === PULT.projectId).map(r => {
     const x = AC01Demo.summarize({ employees: r.employees, events: r.events });
     return { date: r.date, personen: x.named + x.unnamed, ereignisse: x.eventCount, offen: x.missing.length };
-  });
-  if (token !== pultToken) return;
-  const p = AC01Core.projektPult({ kommission: PULT.kommission, plan: plan || { objekte: [], tasks: [], resources: [], assignments: [], events: [], dependencies: [] }, tage, bestand, nachtraege });
-  const nt = (label, g) => `${label}: ${g.anzahl} · ${euro(g.summe)}`;
-  const ohneEp = p.nachtrag.entwurf.ohneEp + p.nachtrag.versendet.ohneEp;
-  const zeilen = {
-    planung: plan ? [mehr(p.planung.ereignisse, 'Ereignis', 'Ereignisse'), mehr(p.planung.doppelbelegungen, 'Doppelbelegung', 'Doppelbelegungen'), mehr(p.planung.unterbesetzung, 'Unterbesetzung', 'Unterbesetzungen')] : ['Planer nicht verfügbar'],
-    baustelle: p.baustelle.tage ? [mehr(p.baustelle.tage, 'Tag erfasst', 'Tage erfasst'), `zuletzt ${dateText(p.baustelle.letzterTag)} · ${mehr(p.baustelle.personenLetzterTag, 'Person', 'Personen')}`, `${mehr(p.baustelle.ereignisse, 'Ereignis', 'Ereignisse')} · ${p.baustelle.offen} noch zu klären`] : ['Noch kein Tag zu diesem Projekt'],
-    leistung: bestand ? [`${p.leistung.mitStand} von ${p.leistung.positionen} Positionen`, 'mit Leistungsstand'] : ['Wird geladen'],
-    nachtrag: nachtraege.length ? [nt('Entwurf', p.nachtrag.entwurf), nt('Versendet', p.nachtrag.versendet), ...(ohneEp ? [`${mehr(ohneEp, 'Position', 'Positionen')} ohne EP`] : [])] : ['Noch kein Nachtrag'],
+  }).sort((a, b) => b.date.localeCompare(a.date));
+  if (token !== pultToken || state.view !== 'overview') return;
+  if (!bestand || (window.PlannerApp && !plan)) pultTimer = setTimeout(refreshPult, 150);      // a module is still loading
+  const planOderLeer = plan || { objekte: [], tasks: [], resources: [], assignments: [], events: [], dependencies: [] };
+  const objekte = new Set(planOderLeer.objekte.filter(o => o.name.startsWith(PULT.praefix)).map(o => o.id));
+  pultDaten = {
+    tasks: planOderLeer.tasks.filter(t => objekte.has(t.objektId)),
+    positionen: (bestand?.knoten ?? []).filter(k => k.typ === 'position').map(k => ({ id: k.id, oz: k.oz })),
+    signale: AC01Core.pultSignale({ kommission: PULT.kommission, plan: planOderLeer, tage, bestand, nachtraege }),
   };
-  for (const [key, lines] of Object.entries(zeilen)) $(`.pult-ch[data-channel="${key}"] .pult-zahlen`).innerHTML = lines.map(l => `<span>${esc(l)}</span>`).join('');
+  setzeHtml($('#pult-signale'), pultDaten.signale.length
+    ? pultDaten.signale.map((s, i) => `<button type="button" class="pult-signal ${SIGNAL[s.art][0]}" data-signal="${i}">${esc(SIGNAL[s.art][1](s.anzahl))}</button>`).join('')
+    : '<span class="pult-ruhig">Nichts Auffälliges</span>');
+  setzeHtml($('#pult-tage'), tage.length
+    ? `<ul class="pult-tagliste">${tage.map(t => `<li><button type="button" class="pult-tag" data-wd-open data-project="${PULT.projectId}" data-date="${esc(t.date)}"><strong>${kurzDatum(t.date)}</strong><span>${mehr(t.personen, 'Person', 'Personen')} · ${mehr(t.ereignisse, 'Ereignis', 'Ereignisse')}</span>${t.offen ? `<span class="pult-offen">${t.offen} zu klären</span>` : ''}</button></li>`).join('')}</ul>`
+    : '<div class="pult-leer"><p>Noch kein Tag zu diesem Projekt.</p><button type="button" class="btn-secondary" data-view="ac01" data-new-day>Baustellentag erfassen</button></div>');
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-signal]'); if (!b) return;
+  const ziel = pultDaten.signale[Number(b.dataset.signal)]?.ziel; if (!ziel) return;
+  if (ziel.bereich === 'planer') plannerApi?.zeige(ziel.taskId);
+  else if (ziel.bereich === 'leistung') lvApi?.zeige({ nachtragNr: ziel.nachtragNr });
+  else document.querySelector(`#pult-tage [data-date="${CSS.escape(ziel.datum)}"]`)?.focus();
+});
+/* Marking: only through an LV-Bezug that names exactly one OZ (core). The days are never marked: no link to them exists. */
+const positionVon = task => AC01Core.positionZuLvRef(task.lvRef, pultDaten.positionen);
+function waehlePosition(positionId) {
+  lvApi?.markiere(positionId);
+  plannerApi?.markiere(pultDaten.tasks.filter(t => positionVon(t) === positionId).map(t => t.id));
+}
+function waehleVorgang(taskId) {
+  const task = pultDaten.tasks.find(t => t.id === taskId); if (!task) return;
+  plannerApi?.markiere([taskId]);
+  lvApi?.markiere(positionVon(task));
 }
 
 let dashboardToken = 0;

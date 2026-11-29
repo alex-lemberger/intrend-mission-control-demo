@@ -1,4 +1,4 @@
-/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:e6e15686528fcd2a, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/state/projekt-pult.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/behinderung/wording.js, src/planner/plan.js, src/lv/leistungsstand.js, src/lv/nachtrag.js.
+/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:350a340b4cff43da, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/state/projekt-pult.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/behinderung/wording.js, src/planner/plan.js, src/lv/leistungsstand.js, src/lv/nachtrag.js.
  * Rebuild: node mission-control-spfx/scripts/build-classic-bundle.mjs --entry ac01-core <this file>
  * Synthetic prototype. Templates, hours and checks are drafts, not approved rules. */
 (function () {
@@ -21,7 +21,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.projektPult = exports.isStoredDayReport = exports.isIsoDate = exports.breadcrumbTrail = exports.nextFreeDate = exports.copyDayReport = exports.createDemoData = exports.createAC01Demo = void 0;
+exports.positionZuLvRef = exports.pultSignale = exports.projektPult = exports.isStoredDayReport = exports.isIsoDate = exports.breadcrumbTrail = exports.nextFreeDate = exports.copyDayReport = exports.createDemoData = exports.createAC01Demo = void 0;
 __exportStar(require("../core/index.js"), exports);
 var ac01_demo_api_ts_1 = require("./ac01-demo-api.js");
 Object.defineProperty(exports, "createAC01Demo", { enumerable: true, get: function () { return ac01_demo_api_ts_1.createAC01Demo; } });
@@ -38,6 +38,8 @@ Object.defineProperty(exports, "isIsoDate", { enumerable: true, get: function ()
 Object.defineProperty(exports, "isStoredDayReport", { enumerable: true, get: function () { return stored_day_ts_1.isStoredDayReport; } });
 var projekt_pult_ts_1 = require("../state/projekt-pult.js");
 Object.defineProperty(exports, "projektPult", { enumerable: true, get: function () { return projekt_pult_ts_1.projektPult; } });
+Object.defineProperty(exports, "pultSignale", { enumerable: true, get: function () { return projekt_pult_ts_1.pultSignale; } });
+Object.defineProperty(exports, "positionZuLvRef", { enumerable: true, get: function () { return projekt_pult_ts_1.positionZuLvRef; } });
 
 },
 "src/core/index.js": function (require, exports, module) {
@@ -311,18 +313,27 @@ function isStoredDayReport(day, isValidDate = isIsoDate) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.projektPult = projektPult;
+exports.positionZuLvRef = positionZuLvRef;
+exports.pultSignale = pultSignale;
 const plan_ts_1 = require("../planner/plan.js");
 const leistungsstand_ts_1 = require("../lv/leistungsstand.js");
 const nachtrag_ts_1 = require("../lv/nachtrag.js");
-function planung(kommission, plan) {
+function treffer(kommission, plan) {
     const objekte = new Set(plan.objekte.filter(o => o.name.startsWith(`${kommission} `)).map(o => o.id));
     const tasks = new Set(plan.tasks.filter(t => objekte.has(t.objektId)).map(t => t.id));
     const einsaetze = new Set(plan.assignments.filter(a => tasks.has(a.taskId)).map(a => a.id));
     return {
-        ereignisse: plan.events.filter(e => tasks.has(e.taskId)).length,
-        doppelbelegungen: (0, plan_ts_1.findConflicts)(plan).filter(c => c.assignmentIds.some(id => einsaetze.has(id))).length,
-        unterbesetzung: (0, plan_ts_1.findUnderstaffing)(plan).filter(u => tasks.has(u.taskId)).length,
+        ereignisse: plan.events.filter(e => tasks.has(e.taskId)),
+        doppelbelegungen: (0, plan_ts_1.findConflicts)(plan).flatMap(c => {
+            const id = c.assignmentIds.find(x => einsaetze.has(x));
+            return id === undefined ? [] : [{ taskId: plan.assignments.find(a => a.id === id).taskId }];
+        }),
+        unterbesetzung: (0, plan_ts_1.findUnderstaffing)(plan).filter(u => tasks.has(u.taskId)),
     };
+}
+function planung(kommission, plan) {
+    const t = treffer(kommission, plan);
+    return { ereignisse: t.ereignisse.length, doppelbelegungen: t.doppelbelegungen.length, unterbesetzung: t.unterbesetzung.length };
 }
 function baustelle(tage) {
     const letzter = tage.reduce((l, t) => (l === null || t.date > l.date ? t : l), null);
@@ -349,6 +360,34 @@ function projektPult(e) {
         leistung: { mitStand: positionen.filter(p => (0, leistungsstand_ts_1.leistungsstandAnzeige)(p, e.bestand?.eintraege ?? []).menge !== null).length, positionen: positionen.length },
         nachtrag: nachtrag(e.nachtraege),
     };
+}
+function positionZuLvRef(lvRef, positionen) {
+    const norm = (s) => s.trim().replace(/^OZ\b/i, '').trim().replace(/\.$/, '');
+    const gesucht = norm(lvRef);
+    if (!gesucht)
+        return null;
+    const hits = positionen.filter(p => norm(p.oz) === gesucht);
+    return hits.length === 1 ? hits[0].id : null;
+}
+function pultSignale(e) {
+    const out = [];
+    const t = treffer(e.kommission, e.plan);
+    const planer = (art, liste) => {
+        if (liste.length)
+            out.push({ art, anzahl: liste.length, ziel: { bereich: 'planer', taskId: liste[0].taskId } });
+    };
+    planer('ereignis', t.ereignisse);
+    planer('doppelbelegung', t.doppelbelegungen);
+    planer('unterbesetzung', t.unterbesetzung);
+    for (const versendet of [false, true]) {
+        const gruppen = (0, nachtrag_ts_1.gruppiereNachtraege)(e.nachtraege).filter(g => (0, nachtrag_ts_1.istVersendet)(e.nachtraege, g.nachtragNr) === versendet);
+        if (gruppen.length)
+            out.push({ art: versendet ? 'nachtrag-versendet' : 'nachtrag-entwurf', anzahl: gruppen.length, ziel: { bereich: 'leistung', nachtragNr: gruppen[0].nachtragNr } });
+    }
+    const offen = e.tage.filter(x => x.offen > 0);
+    if (offen.length)
+        out.push({ art: 'offen', anzahl: offen.reduce((n, x) => n + x.offen, 0), ziel: { bereich: 'baustelle', datum: offen.map(x => x.date).sort().at(-1) } });
+    return out;
 }
 
 },
@@ -1498,5 +1537,5 @@ function pruefeNachtragAenderung(alt, neu, mitLeistungsstand) {
     defs[id]((spec) => load(resolve(id, spec)), module.exports, module);
     return module.exports;
   }
-  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:e6e15686528fcd2a" }));
+  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:350a340b4cff43da" }));
 })();
