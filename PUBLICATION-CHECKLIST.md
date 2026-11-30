@@ -433,3 +433,11 @@ Erwartet: genau fünf statische Dateien unter `site/`, keine Symlinks und gülti
 - [x] Inhalt: Ein Ressourcenname lässt sich auf eine Leistung ziehen (= ein Tag); die Einsatzbalken lassen sich strecken, verschieben, bearbeiten und entfernen; ein Klick auf den Namen ist der Weg ohne Ziehen. Alles erfunden, kein neuer Speicherschlüssel.
 - [x] Lokal: Workflow-Prüfung nachgestellt (sauber), SPFx-Unit-Tests 507/507, Typprüfung sauber, Planer 42/42, Stundenzettel 15/15, Store 21/21, UI-Tests 63/63, Integrationstests 66/66 (privat) und 67/67 (öffentliches Paket); LV-Browserprüfung vorab 37/37.
 - [x] GitHub-Pages-Lauf `46315711200` (Commit `502f446`) erfolgreich; SHA-256 aller 15 Dateien stimmt mit `site/` überein; Release-Token `2026-11-29-s73` in 13 Verweisen; Headless-Chrome-Smoke auf der Live-URL sauber. Das Ziehen wurde auf der Live-URL **nicht** ausprobiert; Touch-Gerät, Screenreader, Safari / iPhone nicht geprüft; kein unabhängiges Review. Kein Beschluss und keine Freigabe.
+
+## s74, 2026-11-30 (Tag aus dem Planer in den Baustellentag; Tag in der Gesamtansicht aufklappen und markieren) — veröffentlicht auf ausdrückliche Anweisung des Nutzers
+
+- [x] Demo-Commit `e3548b7`, Integrations-Token-Commit `615d751`. Allowlist unverändert (15 Dateien); Prüfschritt des Workflows lokal bestanden (ein erster Lauf wurde dort wegen interner Kürzel in zwei Kommentaren von `app.js` angehalten; Kommentare bereinigt, Regel unverändert).
+- [x] Tests: SPFx 516/516, typecheck, Planer 46/46, Stundenzettel 15/15, store 21/21, ui-tests 63/63, Integration 73/73 (privat) und 74/74 (öffentliches Paket).
+- [x] GitHub-Pages-Lauf `46407726584` erfolgreich; SHA-256 aller 15 Dateien stimmt; Release-Token `2026-11-30-s74` in 13 Verweisen; Headless-Chrome-Smoke bestanden.
+- [ ] Nicht geprüft: die neuen Funktionen wurden NICHT auf der Live-Adresse durchgeklickt (gleiche Bytes wie das getestete Paket); Safari, Touch-Gerät, Screenreader.
+
