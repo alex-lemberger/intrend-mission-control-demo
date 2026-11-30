@@ -284,9 +284,9 @@ body:has(#ac01-view:not([hidden])) .mobile-nav button.active{border-radius:10px;
 .rail .brand>div:last-child{display:none}
 .rail .nav-item{justify-content:center;gap:0;padding:14px 0;font-size:0}
 /* text labels vanish through font-size:0; a label wrapped in a span must be hidden too, or it widens every entry beyond the 72px rail */
-.rail .nav-item .nav-label{display:none}
+
 /* the legacy entry sets its own 13px label size with the same specificity in spacing.css (loaded later): outrank it */
-.rail .nav-item.nav-legacy{font-size:0}
+
 .rail .rail-foot{display:none}
 body:has(#ac01-view:not([hidden])) main{padding-left:16px;padding-right:16px}
 #ac01-view .ac01-block{padding:14px 12px}

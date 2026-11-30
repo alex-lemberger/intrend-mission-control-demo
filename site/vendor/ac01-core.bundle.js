@@ -1,4 +1,4 @@
-/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:9a528bfae267b389, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/state/projekt-pult.js, src/planner/day-plan.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/behinderung/wording.js, src/planner/plan.js, src/lv/leistungsstand.js, src/lv/nachtrag.js, src/state/day-report.js.
+/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:3527796b938e1701, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/state/projekt-pult.js, src/planner/day-plan.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/behinderung/wording.js, src/planner/plan.js, src/lv/leistungsstand.js, src/lv/nachtrag.js, src/state/day-report.js.
  * Rebuild: node mission-control-spfx/scripts/build-classic-bundle.mjs --entry ac01-core <this file>
  * Synthetic prototype. Templates, hours and checks are drafts, not approved rules. */
 (function () {
@@ -278,14 +278,11 @@ function breadcrumbTrail({ view, workday, timesheet, projectName, dateText }) {
     const root = { label: 'Mission Control', go: 'dashboard' };
     const project = (id) => ({ label: projectName(id), go: `project:${id}` });
     switch (view) {
-        case 'field': return [root, { label: 'Tagesbericht · bisheriges Formular' }];
         case 'ac01': return workday ? [root, project(workday.projectId), { label: dateText(workday.date) }] : [root, { label: 'Baustellentag erfassen' }];
         case 'timesheet': return timesheet ? [root, project(timesheet.projectId), { label: 'Stundenzettel' }] : [root, { label: 'Stundenzettel' }];
         case 'planner': return [root, { label: 'Planer' }];
         case 'lv': return [root, { label: 'Projekt-PLS' }];
         case 'overview': return [root, { label: 'Gesamtansicht' }];
-        case 'detail': return [root, { label: 'Ereignis (bisheriges Formular)' }];
-        case 'draft': return [root, { label: 'Dokumentvorschau' }];
         default: return [{ label: 'Mission Control' }];
     }
 }
@@ -1657,5 +1654,5 @@ function applyPrefill(report, view, entries, source) {
     defs[id]((spec) => load(resolve(id, spec)), module.exports, module);
     return module.exports;
   }
-  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:9a528bfae267b389" }));
+  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:3527796b938e1701" }));
 })();

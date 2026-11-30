@@ -6,25 +6,11 @@ const projects = [
   /* the project of the planner example and of the Leistungsverzeichnis, so that days can be recorded for it (Projekt-Pult) */
   { id: 'p7001', name: '7001 Muster A (fiktiv)', place: 'Beispielort', no: '7001', client: 'Muster-Auftraggeber D' }
 ];
-const today = '2026-11-07';
-const seed = [
-  { id: 'r1', seed: true, project: 'allee', date: today, floor: '1. OG · Westflügel', responsible: 'Deniz Yilmaz · Vertretung', work: 'Trockenbauwände gestellt, Türöffnungen vorbereitet', crew: [{name:'Deniz Yilmaz',hours:8},{name:'Jonas Krüger',hours:8},{name:'Mika Özdemir',hours:7.5}], lv:'', events:[{id:'e1',type:'Hindernis',title:'Material blockiert Arbeitsbereich',description:'Fremdmaterial steht im Flur vor Achse 4. Arbeiten an der Trockenbauwand dort unterbrochen.',hours:2,floor:'1. OG · Westflügel',photos:['Flur_Achse4.jpg'],obstacle:'Zugang zur Arbeitsfläche blockiert',lv:''}] },
-  { id: 'r2', seed: true, project: 'quartier', date: '2026-11-06', floor: 'EG · Eingangsbereich', responsible: 'Laura Beck · Vertretung', work: 'Unterkonstruktion für Deckenbekleidung montiert', crew:[{name:'Laura Beck',hours:8},{name:'Emre Kaya',hours:8}], lv:'', events:[{id:'e2',type:'Zusatzarbeit',title:'Zusätzliche Abkofferung dokumentiert',description:'Zusätzliche Abkofferung an der Installationszone aufgenommen; Umfang vor Ausführung zu klären.',hours:1.5,floor:'EG · Eingangsbereich',photos:[],obstacle:'',lv:''}] }
-];
-/* `seed` reports exist only so the legacy form can demonstrate "existing report"; Mission Control never lists them. */
-const state = { reports: structuredClone(seed), selectedEvent:'e1', draftType:'Stundenzettel', draftRequested:false, draftEvent:null, view:'dashboard' };
-const photoPreviews = new Map();
-const defaultCrew = [{name:'Martin Seidel',hours:8},{name:'Jonas Krüger',hours:8},{name:'Mika Özdemir',hours:8}];
-let activeReportKey = `hafen|${today}`;
-let formDirty = false;
+const state = { view:'dashboard' };
 const $ = (s, root=document) => root.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const project = id => projects.find(p=>p.id===id) || projects[0];
 const dateText = value => new Intl.DateTimeFormat('de-DE',{day:'2-digit',month:'long',year:'numeric'}).format(new Date(`${value}T12:00:00`));
-const hourText = n => Number(n).toLocaleString('de-DE',{maximumFractionDigits:1}) + ' h';
-const allEvents = () => state.reports.flatMap(r => r.events.map(e => ({...e, report:r})));
-const uid = () => 'demo-' + Math.random().toString(36).slice(2,9);
-
 /*
  * Unsaved-changes protection for "Baustellentag erfassen" (AC-01). Source of truth for "dirty" is AC01Workday.isDirty():
  * the serialized business data compared with the last load/save. Nothing here saves or discards anything.
@@ -47,7 +33,7 @@ function askToLeaveEditor(view) {
 $('#leave-stay').addEventListener('click', () => { leaveTarget = null; leaveDialog.close(); });
 $('#leave-go').addEventListener('click', () => { const view = leaveTarget; leaveTarget = null; leaveDialog.close(); if (view) switchView(view, { confirmed: true }); });
 leaveDialog.addEventListener('cancel', () => { leaveTarget = null; });   // Esc = stay
-window.addEventListener('beforeunload', e => { if (editorDirty() || formDirty) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', e => { if (editorDirty()) { e.preventDefault(); e.returnValue = ''; } });
 
 // Shown while the editor holds changes that are not in the saved day. relevant = the draft is the saved day this view works from.
 function renderDraftNotices() {
@@ -130,7 +116,6 @@ window.matchMedia(OVERVIEW_QUERY).addEventListener('change', e => { if (!e.match
 function switchView(view, { confirmed = false } = {}) {
   if (view === 'overview' && !window.matchMedia(OVERVIEW_QUERY).matches) view = 'dashboard';
   if(state.view==='ac01' && view!=='ac01' && !confirmed && editorDirty()){ askToLeaveEditor(view); return; }
-  if(state.view==='field' && view!=='field' && formDirty && !window.confirm('Ungespeicherte Änderungen verwerfen?')) return;
   if(view!=='dashboard'){ $('#save-confirmation').hidden=true; $('#open-notice').hidden=true; }
   state.view = view;
   document.querySelectorAll('.view').forEach(el => el.hidden = view === 'overview' ? !PULT_IDS.includes(el.id) : el.id !== `${view}-view`);
@@ -138,8 +123,6 @@ function switchView(view, { confirmed = false } = {}) {
   document.querySelectorAll('[data-view]').forEach(el => { const on = el.dataset.view===view; el.classList.toggle('active',on); if(el.matches('.nav-item,.mobile-nav button')){ if(on) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); } });
   renderCrumbs();
   if(view==='dashboard') renderDashboard();
-  if(view==='detail') renderDetail();
-  if(view==='draft') renderDraft();
   if(view==='timesheet') TimesheetView.render();
   if(view==='planner' || view==='overview') renderPlanner();
   if(view==='lv' || view==='overview') renderLv();
@@ -268,100 +251,8 @@ document.addEventListener('click', e => {
   switchView(btn.dataset.view);
 });
 
-const personnel = ['Martin Seidel','Jonas Krüger','Mika Özdemir','Deniz Yilmaz','Laura Beck','Emre Kaya'];
-function crewRow(name='',hours=8, floor='',work='') {
-  const row=document.createElement('div'); row.className='crew-row';
-  row.innerHTML=`<select aria-label="Person"><option value="">Person wählen</option>${personnel.map(n=>`<option ${n===name?'selected':''}>${esc(n)}</option>`).join('')}</select><input class="hours" aria-label="Arbeitsstunden" type="number" min="0.5" max="24" step="0.5" value="${hours}"><button type="button" class="icon-btn remove-person" aria-label="Person entfernen">×</button><details class="crew-override"><summary>Anderer Ort oder andere Tätigkeit für diese Person</summary><div class="two-col"><label>Ort / Etage<input class="crew-floor" value="${esc(floor)}" placeholder="Wie oben"></label><label>Tätigkeit<input class="crew-work" value="${esc(work)}" placeholder="Wie oben"></label></div></details>`;
-  if(floor||work) $('.crew-override',row).open=true;
-  $('#crew-list').append(row);
-}
-$('#add-person').addEventListener('click',()=>{crewRow('',8);formDirty=true;});
-$('#crew-list').addEventListener('click',e=>{if(e.target.closest('.remove-person')){e.target.closest('.crew-row').remove();formDirty=true;}});
-
-let eventNo=0;
-function addEvent(data={}) {
-  eventNo++;
-  const card=document.createElement('div'); card.className='event-editor'; card.dataset.eventId=data.id||uid();
-  card.innerHTML=`<div class="event-editor-head"><strong>Besonderheit ${eventNo}</strong><button type="button" class="remove-event">Entfernen</button></div>
-    <label class="event-type-field">Ereignistyp<select class="event-type"><option>Hindernis</option><option>Zusatzarbeit</option><option>Abweichung</option><option>Sonstiges</option></select></label>
-    <label class="event-description-field">Was ist passiert?<textarea class="event-description" rows="2" placeholder="Kurz beschreiben, was anders war"></textarea></label>
-    <div class="two-col"><div><label>Zusatzaufwand (h)<input class="event-hours" type="number" min="0" max="24" step="0.5" value="0"></label></div><div><label>Ort / Etage<input class="event-floor" placeholder="Wie oben" value="${esc(data.floor||'')}"></label></div></div><p class="field-hint">Nur Ereignishinweis; möglicherweise bereits in Personalstunden enthalten. Keine automatische Addition.</p>
-    <label class="event-obstacle-field">Hindernis (falls vorhanden)<input class="event-obstacle" placeholder="z. B. Fläche nicht zugänglich" value="${esc(data.obstacle||'')}"></label>
-    <label class="event-photos-field">Fotos (lokale Demoauswahl)<input class="event-photos" type="file" accept="image/*" multiple></label><div class="photo-names" aria-live="polite"></div>`;
-  $('.event-type',card).value=data.type||'Hindernis'; $('.event-description',card).value=data.description||''; $('.event-hours',card).value=data.hours??0;
-  card.dataset.photos=JSON.stringify(data.photos||[]);
-  $('.photo-names',card).textContent=(data.photos||[]).join(', ');
-  syncEventFields(card);
-  $('#event-list').append(card); updateEventSummary(); if(!data.id) $('.event-description',card).focus();
-}
-function syncEventFields(card) {
-  // The obstacle detail only helps describe a Hindernis. Keep a populated legacy value visible
-  // so switching a type never makes entered data disappear from the editor.
-  const obstacle=$('.event-obstacle',card);
-  $('.event-obstacle-field',card).hidden=$('.event-type',card).value!=='Hindernis' && !obstacle.value.trim();
-}
-function updateEventSummary(){ const n=document.querySelectorAll('.event-editor').length; $('#event-summary').textContent=n ? `${n} Ereignis${n===1?'':'se'} erfasst` : 'Keine Ereignisse. Ganz normaler Tag.'; }
-$('#add-event').addEventListener('click',()=>{addEvent();formDirty=true;});
-$('#event-list').addEventListener('click',e=>{if(e.target.closest('.remove-event')){e.target.closest('.event-editor').remove();updateEventSummary();formDirty=true;}});
-$('#event-list').addEventListener('change',e=>{if(e.target.matches('.event-type')) syncEventFields(e.target.closest('.event-editor'));});
-$('#event-list').addEventListener('change',e=>{if(e.target.matches('.event-photos')){const card=e.target.closest('.event-editor');const files=[...e.target.files];card.dataset.photos=JSON.stringify(files.map(f=>f.name));$('.photo-names',card).textContent=files.map(f=>f.name).join(', ')||'';photoPreviews.set(card.dataset.eventId,files.map(f=>URL.createObjectURL(f)));}});
-$('#project').innerHTML=projects.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
-$('#date').value=today; $('#date-display').textContent=dateText(today);
-function reportKey(){return `${$('#project').value}|${$('#date').value}`;}
-function resetForm(r){
-  $('#floor').value=r?.floor||'2. OG · Ostflügel';
-  $('#responsible').value=r?.responsible||'Martin Seidel · Vorarbeiter';
-  $('#work').value=r?.work||'Trockenbauwände gestellt und Anschlüsse vorbereitet';
-  $('#lv').value=r?.lv||'';
-  $('#crew-list').replaceChildren();(r?.crew||defaultCrew).forEach(c=>crewRow(c.name,c.hours,c.floor||'',c.work||''));
-  $('#event-list').replaceChildren();eventNo=0;(r?.events||[]).forEach(addEvent);updateEventSummary();
-  $('#form-message').hidden=true;
-  $('.optional').open=Boolean(r?.lv);
-  formDirty=false;
-}
-function loadReportForSelection(){
-  const next=reportKey();
-  if(next===activeReportKey)return;
-  if(formDirty && !window.confirm('Ungespeicherte Änderungen verwerfen und anderen Bericht öffnen?')){
-    const [oldProject,oldDate]=activeReportKey.split('|');$('#project').value=oldProject;$('#date').value=oldDate;return;
-  }
-  activeReportKey=next;
-  const r=state.reports.find(x=>`${x.project}|${x.date}`===next);
-  const lastSameProject=state.reports.filter(x=>x.project===$('#project').value).sort((a,b)=>b.date.localeCompare(a.date))[0];
-  resetForm(r || (lastSameProject?{...lastSameProject,events:[],lv:''}:null));
-  $('#date-display').textContent=$('#date').value?dateText($('#date').value):'Datum wählen';
-  if(r)message('Vorhandener Bericht geladen. Änderungen werden erst beim Speichern übernommen.');
-  else message(lastSameProject?'Neuer Bericht: Mannschaft und Tätigkeit aus dem letzten Bericht dieses Projekts vorgeschlagen. Bitte prüfen. Ereignisse sind leer.':'Neuer Bericht mit Demo-Vorschlägen für einen normalen Tag. Bitte prüfen. Ereignisse sind leer.');
-}
-$('#project').addEventListener('change',loadReportForSelection);
-$('#date').addEventListener('change',loadReportForSelection);
-$('#report-form').addEventListener('input',e=>{if(!e.target.matches('#project,#date'))formDirty=true;});
-$('#report-form').addEventListener('change',e=>{if(!e.target.matches('#project,#date'))formDirty=true;});
-resetForm(null);
-
-function message(text,error=false){const el=$('#form-message');el.hidden=false;el.textContent=text;el.classList.toggle('error',error);if(error)el.scrollIntoView({block:'center'});}
-$('#report-form').addEventListener('submit',e=>{
-  e.preventDefault();
-  const crew=[...document.querySelectorAll('.crew-row')].map(row=>({name:$('select',row).value,hours:Number($('.hours',row).value),floor:$('.crew-floor',row).value.trim(),work:$('.crew-work',row).value.trim()}));
-  const date=$('#date').value, work=$('#work').value.trim(), floor=$('#floor').value;
-  if(!date || !work || !floor || !crew.length || crew.some(c=>!c.name || !(c.hours>0 && c.hours<=24))){message('Bitte Datum, Ort, Arbeit und für jede Person gültige Stunden angeben.',true);return;}
-  if(new Set(crew.map(c=>c.name)).size!==crew.length){message('Jede Person bitte nur einmal eintragen.',true);return;}
-  const cards=[...document.querySelectorAll('.event-editor')];
-  if(cards.some(c=>!$('.event-description',c).value.trim() || Number($('.event-hours',c).value)<0 || Number($('.event-hours',c).value)>24)){message('Jedes Ereignis braucht eine Beschreibung und gültige Zusatzstunden.',true);return;}
-  const events=cards.map(c=>({id:c.dataset.eventId,type:$('.event-type',c).value,description:$('.event-description',c).value.trim(),hours:Number($('.event-hours',c).value),floor:$('.event-floor',c).value.trim()||floor,obstacle:$('.event-obstacle',c).value.trim(),photos:JSON.parse(c.dataset.photos||'[]'),lv:$('#lv').value,title:$('.event-description',c).value.trim().slice(0,62)}));
-  const key=$('#project').value; const prior=state.reports.find(r=>r.project===key&&r.date===date);
-  const record={id:prior?.id||uid(),project:key,date,floor,responsible:$('#responsible').value,work,crew,lv:$('#lv').value,events};
-  if(prior) state.reports.splice(state.reports.indexOf(prior),1,record); else state.reports.unshift(record);
-  formDirty=false;
-  $('#save-confirmation').hidden=false;
-  $('#save-confirmation').textContent=`✓ Tagesbericht für ${project(key).name} am ${dateText(date)} gespeichert · ${crew.length} Personen · ${events.length} Ereignisse. Nur in diesem Browser bis zum Neuladen; nicht zentral gespeichert oder übertragen.`;
-  switchView('dashboard');
-});
-
 /*
  * Mission Control shows the working days saved from "Baustellentag erfassen" (WorkdayStore, the single shared store).
- * Reports saved with the older Tagesbericht form still live in `state.reports` and are listed separately and labelled,
- * because they are a different record shape; nothing is copied or synchronized between the two.
  */
 const hm = m => `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
 const reasonShort = {'Baubehinderung':'Behinderung','Nachtrag / Nachtragsposition':'Nachtrag'};
@@ -593,12 +484,7 @@ async function renderDashboard(){
   const evAll = rows.flatMap(({report:r}) => r.events.map(v=>({v,r})));
   $('#wd-event-count').textContent = `${evAll.length} ${evAll.length===1?'Ereignis':'Ereignisse'}`;
   $('#wd-events').innerHTML = evAll.map(({v,r})=>`<div class="wd-event-row"><button class="list-item wd-event" type="button" data-wd-open data-project="${esc(r.projectId)}" data-date="${esc(r.date)}"><div class="item-top"><strong>${esc(v.description.trim().slice(0,62)||'Beschreibung fehlt')}</strong><span class="item-arrow" aria-hidden="true">↗</span></div><div class="item-sub">${esc(project(r.projectId).name)} · ${esc(dateText(r.date))} · Ort: ${esc(v.location.trim()||'fehlt')}</div><div class="item-meta">${v.reasons.map(k=>`<span class="badge ${k==='Baubehinderung'?'red':'orange'}">${esc(reasonShort[k]||(globalThis.DisruptionCatalog?globalThis.DisruptionCatalog.label(k):k))}</span>`).join('')||'<span class="badge">Grund fehlt</span>'}<span class="badge">Gespeichert · ungeprüft</span></div></button>${v.reasons.includes('Baubehinderung')?`<div class="wd-doc-row"><button class="outline wd-doc" type="button" title="Behinderungsanzeige als Entwurf" aria-label="Behinderungsanzeige als Entwurf" data-bh-open data-project="${esc(r.projectId)}" data-date="${esc(r.date)}" data-event="${esc(v.id)}"><i class="ic-wrap" data-icon="triangle-alert"></i>Behinderungsanzeige-Entwurf</button></div>`:''}</div>`).join('') || '<div class="empty">Keine besonderen Ereignisse erfasst.</div>';
-  // Legacy form reports (never the seed examples)
-  const legacy=state.reports.filter(r=>!r.seed).sort((a,b)=>b.date.localeCompare(a.date)); const events=allEvents().filter(e=>!e.report.seed);
-  $('#legacy-panel').hidden = !legacy.length;
-  $('#report-count').textContent=`${legacy.length} Berichte`;$('#event-count').textContent=`${events.length} Ereignisse`;
-  $('#reports-list').innerHTML=legacy.map(r=>`<div class="list-item"><div class="item-top"><strong>${esc(project(r.project).name)}</strong><span class="badge">Erfasst</span></div><div class="item-sub">${esc(dateText(r.date))} · ${esc(r.floor)} · ${esc(r.responsible.split(' · ')[0])}</div><div class="item-meta"><span class="badge">${r.crew.length} Personen</span><span class="badge">${hourText(r.crew.reduce((n,c)=>n+c.hours,0))} Personalzeit</span>${r.events.length?`<span class="badge orange">${r.events.length} Ereignis${r.events.length===1?'':'se'}</span>`:''}</div></div>`).join('');
-  $('#events-list').innerHTML=events.map(e=>`<button class="list-item event-open" type="button" data-id="${esc(e.id)}"><div class="item-top"><strong>${esc(e.title)}</strong><span class="item-arrow" aria-hidden="true">↗</span></div><div class="item-sub">${esc(project(e.report.project).name)} · ${esc(dateText(e.report.date))}</div><div class="item-meta"><span class="badge ${e.type==='Hindernis'?'red':'orange'}">${esc(e.type)}</span><span class="badge">Erfasst · ungeprüft</span>${e.photos.length?`<span class="badge">${e.photos.length} Foto${e.photos.length===1?'':'s'}</span>`:''}</div></button>`).join('')||'<div class="empty">Keine Ereignisse.</div>';
+
 }
 
 // Called by AC-01 after a successful save: confirmation first, then Mission Control shows the stored record.
@@ -650,22 +536,5 @@ document.addEventListener('click', e => {
   const holder=src.closest('[data-project]')||src;
   openWorkday({projectId:holder.dataset.project,date:holder.dataset.date}, Boolean(force), src.hasAttribute('data-wd-copy')||src.dataset.copy==='1');
 });
-$('#events-list').addEventListener('click',e=>{const button=e.target.closest('.event-open');if(button){state.selectedEvent=button.dataset.id;state.draftRequested=false;switchView('detail');}});
-function selected(){return allEvents().find(e=>e.id===state.selectedEvent)||allEvents()[0];}
-function renderDetail(){
-  const e=selected(); if(!e){switchView('dashboard');return;} const r=e.report;
-  const previews=photoPreviews.get(e.id)||[];
-  $('#detail-content').innerHTML=`<article class="detail-card"><h1 id="detail-title">${esc(e.title)}</h1><p class="item-sub">Ereignis vom ${esc(dateText(r.date))}</p><span class="badge ${e.type==='Hindernis'?'red':'orange'}">${esc(e.type)}</span> <span class="badge">Erfasst · ungeprüft</span><p class="lead" style="margin-top:22px">${esc(e.description)}</p><div class="detail-meta"><div><small>BAUPROJEKT</small><strong>${esc(project(r.project).name)}</strong></div><div><small>ORT</small><strong>${esc(e.floor)}</strong></div><div><small>VERANTWORTLICH</small><strong>${esc(r.responsible)}</strong></div><div><small>ZUSATZAUFWAND</small><strong>${hourText(e.hours)} · nicht zugeordnet</strong></div></div><p class="notice">Personalstunden und Ereignisaufwand können sich überschneiden. Keine Addition oder Abrechnung ohne Zuordnung und Prüfung.</p><h3>Beobachtung &amp; Belege</h3><div class="evidence-list"><div class="evidence-item">Hindernis: ${esc(e.obstacle||'Keines gesondert beschrieben')}</div><div class="evidence-item">Fotos: ${esc(e.photos.join(', ')||'Keine Fotos ausgewählt')}</div><div class="evidence-item">Mögliche LV-Referenz: ${esc(e.lv||r.lv||'Keine')} · unverifiziert</div></div>${previews.length?`<div class="photo-gallery">${previews.map((src,i)=>`<img src="${esc(src)}" alt="Lokale Fotovorschau ${i+1}">`).join('')}</div>`:''}</article>`;
-  $('#detail-aside').innerHTML=`<div class="side-card"><span class="eyebrow">Nächster Schritt</span><h3>Entwurf anfordern</h3><p>Die Bauleitung entscheidet, welches Dokument aus diesem Ereignis vorbereitet werden soll.</p><label for="draft-type">Dokumentart</label><select id="draft-type"><option>Stundenzettel</option><option>Behinderungsanzeige</option><option>Anderer Dokumententwurf</option></select><button id="request-draft" type="button" class="primary">Vorschau erstellen →</button><div class="notice">Nur Entwurf zur Prüfung. Kein automatischer Versand und keine Aussage über Ansprüche.</div></div>`;
-  $('#draft-type').value=state.draftType;
-  $('#request-draft').addEventListener('click',()=>{state.draftType=$('#draft-type').value;state.draftEvent=e.id;state.draftRequested=true;switchView('draft');});
-}
-function renderDraft(){
-  const e=allEvents().find(x=>x.id===state.draftEvent)||selected(); if(!e){switchView('dashboard');return;} const r=e.report;
-  const isHours=state.draftType==='Stundenzettel';
-  const gaps=isHours ? ['Betroffene Person(en) und tatsächliche Zeitspanne dem Ereignis zuordnen','Prüfen, ob der Zusatzaufwand bereits in den normalen Personalstunden enthalten ist','Beginn, Ende, Pause, Vorlage und Freigabe klären'] : state.draftType==='Behinderungsanzeige' ? ['Vertragsgrundlage und Fristen prüfen','Adressat und Zugangskanal klären','Sachverhalt und Beleglage fachlich prüfen'] : ['Dokumentart und Pflichtangaben festlegen','Adressat und Freigabe klären'];
-  const hoursContent=isHours?`<div class="notice"><strong>Kein fertiger Stundenzettel:</strong> ${hourText(e.hours)} Ereignisaufwand sind keiner Person oder Zeitspanne zugeordnet und können in den Personalstunden enthalten sein. Eine Zeitposition wird deshalb nicht erzeugt.</div><div class="content-block"><strong>Normal erfasste Personenstunden · nur Kontext</strong>${r.crew.map(c=>`<p class="draft-crew">${esc(c.name)} · ${hourText(c.hours)} · ${esc(c.floor||r.floor)} · ${esc(c.work||r.work)}</p>`).join('')}</div>`:'';
-  $('#draft-content').innerHTML=`<div class="draft-layout"><article class="draft-paper"><span class="stamp">${isHours?'PRÜFNOTIZ · KEIN STUNDENZETTEL':'ENTWURF · NICHT FREIGEGEBEN'}</span><h1 id="draft-title">${isHours?'Stundenzettel · Prüfnotiz':esc(state.draftType)}</h1><p class="lead">Vorbereitung auf Anforderung der Bauleitung. Erfasst, ungeprüft und nur mit synthetischen Daten.</p><div class="rule"></div><dl><dt>Bauprojekt</dt><dd>${esc(project(r.project).name)}</dd><dt>Datum</dt><dd>${esc(dateText(r.date))}</dd><dt>Ort</dt><dd>${esc(e.floor)}</dd><dt>Verantwortlich</dt><dd>${esc(r.responsible)}</dd><dt>Quellereignis</dt><dd>${esc(e.title)}</dd><dt>Ereignisaufwand</dt><dd>${hourText(e.hours)} · nicht zugeordnet, nicht addiert</dd><dt>LV-Hinweis</dt><dd>${esc(e.lv||r.lv||'Kein Bezug')} · unverifiziert</dd></dl><div class="content-block"><strong>Erfasster Sachverhalt</strong><p style="margin:9px 0 0">${esc(e.description)}</p>${e.obstacle?`<p style="margin:9px 0 0"><strong>Hindernis:</strong> ${esc(e.obstacle)}</p>`:''}</div>${hoursContent}<p class="field-hint">Belege in dieser Demo: ${esc(e.photos.join(', ')||'keine Foto-Dateinamen')}. Keine Datei wurde verarbeitet oder versandt.</p></article><aside class="side-card draft-side"><span class="eyebrow">Vor weiterer Nutzung</span><h3>Prüfung erforderlich</h3><ol>${gaps.map(x=>`<li>${esc(x)}</li>`).join('')}</ol><div class="notice">Diese Vorschau ist kein freigegebenes Geschäftsdokument. Sie wird beim Neuladen verworfen.</div><button class="outline" type="button" data-view="detail" style="margin-top:18px;width:100%">Ereignis ansehen</button></aside></div>`;
-}
 document.addEventListener('DOMContentLoaded', () => { renderCrumbs(); renderDashboard(); });
 if (window.location.hash === '#ac01' || window.location.hash.startsWith('#ac01-')) switchView('ac01');

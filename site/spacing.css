@@ -7,7 +7,7 @@
 :root{--eyebrow:var(--muted);--sp-1:var(--s1);--sp-2:var(--s2);--sp-3:var(--s3);--sp-4:var(--s4);--sp-5:var(--s5);--sp-6:var(--s6);--sp-7:48px;--surface-soft:#f8faf7;--surface-hover:var(--ok-bg);--line-accent:#9dc2ad;--danger-soft:var(--stoer-soft)}
 
 /* ---- legibility floor: nothing below 12px (micro-labels 11px) ---- */
-small,dt,.badge,.item-sub,.count-pill,.wd-figures,.nav-sub,.demo-chip,.dashboard-foot,.ac01-demo-line,.metric small,.metric span{font-size:12px}
+small,dt,.badge,.item-sub,.count-pill,.wd-figures,.demo-chip,.dashboard-foot,.ac01-demo-line,.metric small,.metric span{font-size:12px}
 .brand small{font-size:12px;letter-spacing:.1em;white-space:nowrap}
 .ac01-stat small,.ac01-draft-meta small,.ts-figures dt{font-size:11px}
 .mobile-nav span{font-size:12px}
@@ -161,21 +161,11 @@ a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,te
 #wd-list .empty .empty-action{display:none}
 
 /* ---- navigation: the legacy form is visibly secondary ---- */
-.rail .nav-legacy{opacity:.88;font-size:13px}
-.rail .nav-legacy:hover,.rail .nav-legacy.active,.rail .nav-legacy[aria-current]{opacity:1}
 
 /* ---- the save action reads as a button, not as another figure in the strip ---- */
 #ac01-overview .ac01-save{box-shadow:0 4px 10px #0b665c30}
 
 /* ---- legacy Tagesbericht form: a normal responsive page at every width (no phone mock-up) ---- */
-.field-layout{display:block;max-width:900px;margin:0}
-.phone-shell{background:transparent;border-radius:0;box-shadow:none;padding:0}
-.phone-top,.phone-home,.field-side,.mobile-header{display:none}
-.phone-screen{padding:0;background:transparent;border-radius:0;overflow:visible}
-.field-layout .date-card{padding:14px 18px;margin-bottom:12px}
-.field-layout .form-section{padding:20px 22px;margin-bottom:12px}
-.field-layout .two-col{grid-template-columns:1fr 1fr;padding:0 0 4px}
-@media(max-width:760px){.field-layout .form-section{padding:17px}.field-layout .two-col{grid-template-columns:1fr}}
 
 /* ---- icons (see icons.js): inline SVG in front of the main function buttons ---- */
 .ic-wrap{display:inline-flex;align-items:center;flex:none;margin-right:.45em;vertical-align:-.2em;line-height:0}
@@ -255,7 +245,7 @@ strong .ic-wrap{margin-right:.3em}
 @media(max-width:760px){.sc-mem{display:none}}
 @media(max-width:760px){.save-confirmation{padding:var(--sp-3);margin-bottom:var(--sp-3)}}
 /* Touch: disclosure rows of the older form reach 44 px on phones and coarse pointers (padding keeps the marker). */
-@media(max-width:760px),(pointer:coarse){.optional summary,.crew-override summary{min-height:44px;padding-block:13px}}
+@media(max-width:760px),(pointer:coarse){.optional summary{min-height:44px;padding-block:13px}}
 
 /* ---- Erfasste Tage as a table (2026-11-21): one row per saved day, figures in columns, actions at the row end,
    everything else (reasons, people, activities, places, extras) in a collapsible detail row.
