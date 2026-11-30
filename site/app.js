@@ -169,6 +169,8 @@ function mountPlannerCase(key, lead) {
   plannerCaseKey = chosen.key;
   const opts = PA.plannerCaseOptions(chosen.key, { persist: true });
   opts.onAuswahl = taskId => waehleVorgang(taskId);
+  opts.tagZiel = name => (name.startsWith(PULT.praefix) ? project(PULT.projectId).name : null);
+  opts.onTagUebernehmen = tag => uebernimmTag(tag);
   plannerApi = PA.mountPlanner(plannerMount, Object.assign({ scheme: 'light' }, opts));
   if (state.view === 'overview') plannerApi.setKompakt(true, { objektPraefix: PULT.praefix });
   for (const b of document.querySelectorAll('#planner-case button')) b.setAttribute('aria-pressed', String(b.dataset.case === chosen.key));
@@ -210,6 +212,32 @@ function renderPlanner() {
   };
   mountPlannerCase('demo');
 }
+// Planner day -> Baustellentag (first step). The rules are in the core (tagBericht). A saved day is only opened, never changed,
+// and an unsaved draft is replaced only after the question in #plan-dialog.
+const planDialog = $('#plan-dialog');
+let planTag = null;
+async function uebernimmTag(tag, { verwerfen = false } = {}) {
+  const gespeichert = await WorkdayStore.store.load({ projectId: PULT.projectId, date: tag.date });
+  if (!verwerfen && editorDirty()) {
+    planTag = tag;                                             // the question says what will really happen: a saved day is only opened
+    $('#plan-text').textContent = `Im Baustellentag liegt ein ungespeicherter Entwurf (${draftLabel()}).` + (gespeichert ? ' Für den gewählten Tag gibt es schon einen gespeicherten Stand: Er würde geöffnet, aus dem Planer wird nichts übernommen.' : '');
+    $('#plan-replace').textContent = gespeichert ? 'Entwurf verwerfen und gespeicherten Tag öffnen' : 'Entwurf verwerfen und übernehmen';
+    planDialog.showModal(); $('#plan-keep').focus();
+    return;
+  }
+  if (gespeichert) {
+    AC01Workday.open(gespeichert);
+    AC01Workday.notice('Für diesen Tag gibt es schon einen gespeicherten Stand. Er wurde geöffnet; aus dem Planer wurde nichts übernommen.');
+  } else {
+    const { report, prefill } = AC01Core.tagBericht(tag, PULT.projectId);
+    AC01Workday.openPlan(report, prefill, tag.hinweise);
+  }
+  switchView('ac01', { confirmed: true });
+}
+const behalteEntwurf = () => { planTag = null; planDialog.close(); switchView('ac01', { confirmed: true }); };
+$('#plan-keep').addEventListener('click', behalteEntwurf);
+planDialog.addEventListener('cancel', e => { e.preventDefault(); behalteEntwurf(); });   // Esc = keep the draft
+$('#plan-replace').addEventListener('click', () => { const tag = planTag; planTag = null; planDialog.close(); if (tag) uebernimmTag(tag, { verwerfen: true }); });
 // Leistungsverzeichnis (first slice): generated bundle vendor/lv.bundle.js, mounted once in a shadow root. Its invented LV and the entered
 // Leistungsstand are kept in this browser on this device (key intrend-mc-demo:lv:v1:7001, nothing is sent); the view offers a two-step reset.
 let lvApi = null;
@@ -386,6 +414,7 @@ function renderPult() {
   if (plannerCaseKey !== 'demo') mountPlannerCase('demo');       // the example that holds project 7001
   teile(pultTeilung);
   lvApi?.setKompakt(true);
+  pultMarkNeu = true;                                           // leaving cleared the marks; an unfolded day marks again once data is read
   if (!pultObserved) {
     pultObserved = true;
     const observer = new MutationObserver(() => { clearTimeout(pultTimer); pultTimer = setTimeout(refreshPult, 120); });
@@ -422,7 +451,7 @@ async function refreshPult() {
   const nachtraege = repo && bestand ? await repo.ladeNachtragspositionen(PULT.kommission) : [];
   const tage = (await WorkdayStore.store.list()).filter(r => r.projectId === PULT.projectId).map(r => {
     const x = AC01Demo.summarize({ employees: r.employees, events: r.events });
-    return { date: r.date, personen: x.named + x.unnamed, ereignisse: x.eventCount, offen: x.missing.length };
+    return { report: r, fehlt: x.missing, date: r.date, personen: x.named + x.unnamed, ereignisse: x.eventCount, offen: x.missing.length };
   }).sort((a, b) => b.date.localeCompare(a.date));
   if (token !== pultToken || state.view !== 'overview') return;
   if (!bestand || (window.PlannerApp && !plan)) pultTimer = setTimeout(refreshPult, 150);      // a module is still loading
@@ -431,14 +460,53 @@ async function refreshPult() {
   pultDaten = {
     tasks: planOderLeer.tasks.filter(t => objekte.has(t.objektId)),
     positionen: (bestand?.knoten ?? []).filter(k => k.typ === 'position').map(k => ({ id: k.id, oz: k.oz })),
+    tage,
     signale: AC01Core.pultSignale({ kommission: PULT.kommission, plan: planOderLeer, tage, bestand, nachtraege }),
   };
   setzeHtml($('#pult-signale'), pultDaten.signale.length
     ? pultDaten.signale.map((s, i) => `<button type="button" class="pult-signal ${SIGNAL[s.art][0]}" data-signal="${i}">${esc(SIGNAL[s.art][1](s.anzahl))}</button>`).join('')
     : '<span class="pult-ruhig">Nichts Auffälliges</span>');
   setzeHtml($('#pult-tage'), tage.length
-    ? `<ul class="pult-tagliste">${tage.map(t => `<li><button type="button" class="pult-tag" data-wd-open data-project="${PULT.projectId}" data-date="${esc(t.date)}"><strong>${kurzDatum(t.date)}</strong><span>${mehr(t.personen, 'Person', 'Personen')} · ${mehr(t.ereignisse, 'Ereignis', 'Ereignisse')}</span>${t.offen ? `<span class="pult-offen">${t.offen} zu klären</span>` : ''}</button></li>`).join('')}</ul>`
+    ? `<ul class="pult-tagliste">${tage.map(t => `<li><button type="button" class="pult-tag" aria-expanded="false" aria-controls="pult-info-${esc(t.date)}" data-date="${esc(t.date)}"><span class="pult-chevron" aria-hidden="true"><i class="ic-wrap" data-icon="chevron-down"></i></span><strong>${kurzDatum(t.date)}</strong><span>${mehr(t.personen, 'Person', 'Personen')} · ${mehr(t.ereignisse, 'Ereignis', 'Ereignisse')}</span>${t.offen ? `<span class="pult-offen">${t.offen} zu klären</span>` : ''}</button>${tagInfo(t)}</li>`).join('')}</ul>`
     : '<div class="pult-leer"><p>Noch kein Tag zu diesem Projekt.</p><button type="button" class="btn-secondary" data-view="ac01" data-new-day>Baustellentag erfassen</button></div>');
+  zeigeOffeneTage();
+  if (pultMarkNeu && bestand && (plan || !window.PlannerApp)) { pultMarkNeu = false; if (pultOffen.has(pultMarkTag)) markiereTag(pultMarkTag); }
+}
+/* A saved day is looked at in place (one screen); the editor opens only through „Bearbeiten“. Shows the stored entries as they are,
+ * computes nothing. Which days are unfolded is a view setting until reload, never stored. */
+const pultOffen = new Set();
+function tagInfo(t) {
+  const r = t.report, zeile = teile => teile.filter(Boolean).join(' · ');
+  const personen = r.employees.map((p, i) => `<li><strong>${esc(empLabel(p, i))}</strong>${p.assignments.map(a => {
+    const text = zeile([a.start || a.end ? `${a.start || '?'}–${a.end || '?'}` : '', a.work, a.locations.join(', '), a.lv]);
+    return text ? `<span>${esc(text)}</span>` : '';
+  }).join('')}</li>`).join('');
+  const ereignisse = r.events.map(v => `<li>${esc(zeile([v.reasons.map(g => AC01Core.isDisruptionId(g) ? DisruptionCatalog.label(g) : g).join(', '), v.location, v.description]) || 'Ereignis ohne Angaben')}</li>`).join('');
+  const weitere = [['Geräte', r.extras.equipment], ['Material', r.extras.material], ['Kontakte', r.extras.contacts]].filter(([, v]) => v.trim()).map(([k, v]) => `<li><strong>${k}</strong><span>${esc(v)}</span></li>`).join('');
+  const fehlt = t.fehlt.length ? `<div class="pult-tag-fehlt"><p>Noch zu klären</p><ul>${t.fehlt.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>` : '';   // the core's own wording, nothing added
+  return `<div class="pult-tag-info" id="pult-info-${esc(t.date)}" hidden>${fehlt}${personen ? `<ul>${personen}</ul>` : ''}${weitere ? `<ul>${weitere}</ul>` : ''}${ereignisse ? `<p>Ereignisse</p><ul>${ereignisse}</ul>` : ''}<button type="button" class="btn-secondary" data-wd-open data-project="${PULT.projectId}" data-date="${esc(t.date)}">Bearbeiten</button></div>`;
+}
+function zeigeOffeneTage() {
+  for (const b of document.querySelectorAll('#pult-tage .pult-tag')) {
+    const offen = pultOffen.has(b.dataset.date);
+    b.setAttribute('aria-expanded', String(offen));
+    b.nextElementSibling.hidden = !offen;
+  }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.pult-tag'); if (!b) return;
+  const datum = b.dataset.date;
+  if (!pultOffen.delete(datum)) { pultOffen.add(datum); pultMarkTag = datum; markiereTag(datum); }
+  else if (pultMarkTag === datum) { pultMarkTag = ''; markiereTag(''); }
+  zeigeOffeneTage();
+});
+/* The day unfolded last marks what its LV field names, in the Leistungsbestand and the Planer (core: positionenZuTag). Marking only. */
+let pultMarkTag = '', pultMarkNeu = false;
+function markiereTag(datum) {
+  const tag = pultDaten.tage?.find(t => t.date === datum);
+  const ids = tag ? AC01Core.positionenZuTag(tag.report, pultDaten.positionen) : [];
+  lvApi?.markiere(ids);
+  plannerApi?.markiere(pultDaten.tasks.filter(t => ids.includes(positionVon(t))).map(t => t.id));
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-signal]'); if (!b) return;
@@ -447,7 +515,7 @@ document.addEventListener('click', e => {
   else if (ziel.bereich === 'leistung') lvApi?.zeige({ nachtragNr: ziel.nachtragNr });
   else document.querySelector(`#pult-tage [data-date="${CSS.escape(ziel.datum)}"]`)?.focus();
 });
-/* Marking: only through an LV-Bezug that names exactly one OZ (core). The days are never marked: no link to them exists. */
+/* Marking: only through an LV-Bezug that names exactly one OZ (core). A position or Vorgang does not mark days back. */
 const positionVon = task => AC01Core.positionZuLvRef(task.lvRef, pultDaten.positionen);
 function waehlePosition(positionId) {
   lvApi?.markiere(positionId);

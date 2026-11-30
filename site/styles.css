@@ -237,6 +237,8 @@ body[data-layout="overview"] #planner-view .pult-area-head .btn-icon{pointer-eve
 .pult-bar h1{font-size:15px;letter-spacing:0;margin:0}
 .pult-bar p{margin:0;color:var(--muted);font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
 .pult-signale{display:flex;gap:8px;align-items:center}
+.pult-teilung{flex:none;flex-wrap:nowrap}
+.pult-signale{flex:none}
 .pult-teilung button{min-height:24px;padding:0 10px;font-size:12px}
 .pult-signal{min-height:24px;padding:0 10px;border:1px solid var(--line-strong);border-radius:var(--r-pill);background:var(--panel);color:var(--ink);font-size:12px;font-weight:700;cursor:pointer}
 .pult-signal.bad{background:var(--stoer-soft);border-color:var(--stoer);color:var(--stoer)}
@@ -249,6 +251,21 @@ body[data-layout="overview"] #planner-view .pult-area-head .btn-icon{pointer-eve
 .pult-tag:hover{background:var(--ok-bg)}
 .pult-tag span{color:var(--muted);font-size:12px}
 .pult-tag .pult-offen{color:var(--note-ink);font-weight:700}
+.pult-tag[aria-expanded="true"]{background:var(--ok-bg);border-bottom-color:transparent}
+.pult-tag{position:relative;padding-inline-end:28px}
+.pult-chevron{position:absolute;top:6px;inset-inline-end:8px;display:flex;transform:rotate(-90deg)}
+.pult-chevron svg{width:16px;height:16px}
+.pult-tag[aria-expanded="true"] .pult-chevron{transform:none}
+.pult-tag .pult-chevron{color:var(--ink)}
+.pult-tag-fehlt{color:var(--note-ink)}
+.pult-tag-fehlt li{display:block}
+.pult-tag-info{display:grid;gap:6px;padding:6px 8px 10px;border-bottom:1px solid var(--line-soft);font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.pult-tag-info[hidden]{display:none}
+.pult-tag-info ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.pult-tag-info li{display:grid}
+.pult-tag-info li span{color:var(--muted)}
+.pult-tag-info p{margin:0;font-weight:700}
+.pult-tag-info .btn-secondary{justify-self:start;min-height:var(--control-dense);padding:0 10px;font-size:12.5px}
 .pult-leer{padding:8px;display:grid;gap:8px;font-size:12.5px}
 .pult-leer p{margin:0}
 .pult-leer .btn-secondary{min-height:28px;font-size:12px;padding:0 8px}

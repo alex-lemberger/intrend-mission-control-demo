@@ -77,6 +77,9 @@
   const sameKey = (a, b) => Boolean(a && b) && a.projectId === b.projectId && a.date === b.date;
   const projectNameOf = id => projectList.find(item => item.id === id)?.name || id;
 
+  // Where an opened day comes from (planner). Above the form: #ac01-message sits inside a folded block and would not be seen.
+  function setHerkunft(text) { const el = $('#ac01-herkunft'); el.hidden = !text; el.textContent = text; }
+
   function setMessage(text, error = false) {
     messageEl.hidden = !text;
     messageEl.textContent = text;
@@ -882,9 +885,9 @@
   }
 
   // Opens a saved day for editing. Business data comes back exactly as saved; UI-only row state starts fresh.
-  function openDay(report, { copyOf = '' } = {}) {
+  function openDay(report, { copyOf = '', plan = null } = {}) {
     const copy = structuredClone(report);
-    employees = copy.employees.length ? copy.employees.map(employee => ({ ...employee, collapsed: copy.employees.length > 1, selected: false, prefill: '' })) : [newEmployee()];
+    employees = copy.employees.length ? copy.employees.map(employee => ({ ...employee, collapsed: copy.employees.length > 1, selected: false, prefill: plan?.prefillIds.includes(employee.id) ? 'aus dem Planer' : '' })) : [newEmployee()];
     events = copy.events;
     Object.assign(extras, copy.extras);
     [['#ac01-equipment', 'equipment'], ['#ac01-material', 'material'], ['#ac01-contacts', 'contacts']].forEach(([selector, key]) => { $(selector).value = extras[key]; });
@@ -894,15 +897,20 @@
     suggestions = [];
     renderSuggestions();
     setMessage('');
-    editingKey = copyOf ? null : { projectId: copy.projectId, date: copy.date };   // a copy is a NEW day: saving never "replaces" the original
+    editingKey = copyOf || plan ? null : { projectId: copy.projectId, date: copy.date };   // a copy or a planned day is a NEW day: saving never "replaces" an original
     reviewRequested = false;
     toolsMessage.textContent = toolsDefault;
     renderEmployees();
     renderEvents();
-    savedSnapshot = copyOf ? '' : snapshot();                                       // '' = never equal to a real snapshot: unsaved by definition
+    savedSnapshot = copyOf || plan ? '' : snapshot();                               // '' = never equal to a real snapshot: unsaved by definition
     if (copyOf) setMessage(`Kopie von ${copyOf}: Mitarbeitende, Arbeiten, Orte und Tagesangaben sind übernommen. Ereignisse und Fotos wurden nicht übernommen. Bitte das Datum prüfen und dann speichern.`);
+    setHerkunft('');
+    if (plan) setHerkunft(['Aus dem Planer übernommen: Personen, Arbeiten, Orte, LV-Bezug und Geräte. Zeiten und Pausen fehlen. Bitte prüfen und dann speichern.', ...plan.hinweise].join(' '));
     renderSaveStatus();
   }
+
+  // A day proposed by the planner (core: tagBericht). The rows named in prefillIds are marked until the user edits them.
+  const openPlan = (report, prefillIds, hinweise) => openDay(report, { plan: { prefillIds, hinweise } });
 
   // Copy of a saved day as a new, unsaved day. The rules (what is taken over, what is not, new row ids) live in the core: core.copyDayReport.
   function openCopy(report, date, label) {
@@ -924,6 +932,7 @@
     suggestions = [];
     renderSuggestions();
     setMessage('');
+    setHerkunft('');
     editingKey = null;
     reviewRequested = false;
     toolsMessage.textContent = toolsDefault;
@@ -936,7 +945,7 @@
   $('#ac01-view').addEventListener('click', event => { if (event.target.closest('[data-action="save-day"]')) saveDay(); });
   // "＋ Baustellentag erfassen" outside the navigation: a saved day with no unsaved changes becomes a new empty day.
   // Unsaved input, or a new day already open, is left alone (the caller only switches the view).
-  root.AC01Workday = { open: openDay, openCopy, isDirty, startNew: () => { if (editingKey && !isDirty()) newDay(); }, draftKey: () => ({ projectId: $('#ac01-project').value, date: $('#ac01-date').value }), currentKey: () => (editingKey ? { ...editingKey } : null) };
+  root.AC01Workday = { open: openDay, openCopy, openPlan, notice: text => setHerkunft(text), isDirty, startNew: () => { if (editingKey && !isDirty()) newDay(); }, draftKey: () => ({ projectId: $('#ac01-project').value, date: $('#ac01-date').value }), currentKey: () => (editingKey ? { ...editingKey } : null) };
 
   renderEmployees();
   renderEvents();
