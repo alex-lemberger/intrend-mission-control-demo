@@ -219,7 +219,7 @@ async function uebernimmTag(tag, { verwerfen = false } = {}) {
 }
 const behalteEntwurf = () => { planTag = null; planDialog.close(); switchView('ac01', { confirmed: true }); };
 $('#plan-keep').addEventListener('click', behalteEntwurf);
-planDialog.addEventListener('cancel', e => { e.preventDefault(); behalteEntwurf(); });   // Esc = keep the draft
+planDialog.addEventListener('cancel', () => { planTag = null; });   // Esc closes only the question: the draft is kept and the screen stays
 $('#plan-replace').addEventListener('click', () => { const tag = planTag; planTag = null; planDialog.close(); if (tag) uebernimmTag(tag, { verwerfen: true }); });
 // Leistungsverzeichnis (first slice): generated bundle vendor/lv.bundle.js, mounted once in a shadow root. Its invented LV and the entered
 // Leistungsstand are kept in this browser on this device (key intrend-mc-demo:lv:v1:7001, nothing is sent); the view offers a two-step reset.
@@ -368,10 +368,14 @@ async function refreshPult() {
 const pultOffen = new Set();
 function tagInfo(t) {
   const r = t.report, zeile = teile => teile.filter(Boolean).join(' · ');
-  const personen = r.employees.map((p, i) => `<li><strong>${esc(empLabel(p, i))}</strong>${p.assignments.map(a => {
-    const text = zeile([a.start || a.end ? `${a.start || '?'}–${a.end || '?'}` : '', a.work, a.locations.join(', '), a.lv]);
-    return text ? `<span>${esc(text)}</span>` : '';
-  }).join('')}</li>`).join('');
+  // People with exactly the same lines (a Kolonne) are named together and the lines are said once.
+  const gruppen = new Map();
+  r.employees.forEach((p, i) => {
+    const zeilen = p.assignments.map(a => zeile([a.start || a.end ? `${a.start || '?'}–${a.end || '?'}` : '', a.work, a.locations.join(', '), a.lv])).filter(Boolean);
+    const key = JSON.stringify(zeilen), gruppe = gruppen.get(key) ?? { namen: [], zeilen };
+    gruppe.namen.push(empLabel(p, i)); gruppen.set(key, gruppe);
+  });
+  const personen = [...gruppen.values()].map(g => `<li><strong>${esc(g.namen.join(', '))}</strong>${g.zeilen.map(z => `<span>${esc(z)}</span>`).join('')}</li>`).join('');
   const ereignisse = r.events.map(v => `<li>${esc(zeile([v.reasons.map(g => AC01Core.isDisruptionId(g) ? DisruptionCatalog.label(g) : g).join(', '), v.location, v.description]) || 'Ereignis ohne Angaben')}</li>`).join('');
   const weitere = [['Geräte', r.extras.equipment], ['Material', r.extras.material], ['Kontakte', r.extras.contacts]].filter(([, v]) => v.trim()).map(([k, v]) => `<li><strong>${k}</strong><span>${esc(v)}</span></li>`).join('');
   const fehlt = t.fehlt.length ? `<div class="pult-tag-fehlt"><p>Noch zu klären</p><ul>${t.fehlt.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>` : '';   // the core's own wording, nothing added
@@ -387,8 +391,8 @@ function zeigeOffeneTage() {
 document.addEventListener('click', e => {
   const b = e.target.closest('.pult-tag'); if (!b) return;
   const datum = b.dataset.date;
-  if (!pultOffen.delete(datum)) { pultOffen.add(datum); pultMarkTag = datum; markiereTag(datum); }
-  else if (pultMarkTag === datum) { pultMarkTag = ''; markiereTag(''); }
+  if (!pultOffen.delete(datum)) { pultOffen.add(datum); pultMarkTag = datum; ansage(markiereTag(datum)); }
+  else if (pultMarkTag === datum) { pultMarkTag = ''; markiereTag(''); $('#pult-ansage').textContent = 'Markierung entfernt.'; }
   zeigeOffeneTage();
 });
 /* The day unfolded last marks what its LV field names, in the Leistungsbestand and the Planer (core: positionenZuTag). Marking only. */
@@ -397,7 +401,15 @@ function markiereTag(datum) {
   const tag = pultDaten.tage?.find(t => t.date === datum);
   const ids = tag ? AC01Core.positionenZuTag(tag.report, pultDaten.positionen) : [];
   lvApi?.markiere(ids);
-  plannerApi?.markiere(pultDaten.tasks.filter(t => ids.includes(positionVon(t))).map(t => t.id));
+  const vorgaenge = pultDaten.tasks.filter(t => ids.includes(positionVon(t))).map(t => t.id);
+  plannerApi?.markiere(vorgaenge);
+  return { positionen: ids.length, vorgaenge: vorgaenge.length };
+}
+/* The marking is colour and outline; said in words for a screen reader, only on the user's own click. */
+function ansage({ positionen, vorgaenge }) {
+  $('#pult-ansage').textContent = positionen
+    ? `Markiert: ${mehr(positionen, 'Position', 'Positionen')} im Leistungsverzeichnis, ${mehr(vorgaenge, 'Vorgang', 'Vorgänge')} im Planer.`
+    : 'Nichts markiert: Das LV-Feld dieses Tags nennt keine eindeutige Position.';
 }
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-signal]'); if (!b) return;

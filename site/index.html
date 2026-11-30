@@ -6,19 +6,19 @@
   <meta name="theme-color" content="#11242c">
   <title>inTrend Mission Control · Field Operations</title>
   <!-- Static assets carry one release token (?v=). Change it in ALL twelve references whenever an asset changes: a cached older file must never be combined with a newer one. -->
-  <link rel="stylesheet" href="styles.css?v=2026-11-30-s75">
-  <link rel="stylesheet" href="ac01.css?v=2026-11-30-s75">
-  <link rel="stylesheet" href="spacing.css?v=2026-11-30-s75">
-  <script src="vendor/ac01-core.bundle.js?v=2026-11-30-s75" defer></script>
-  <script src="workday-store.js?v=2026-11-30-s75" defer></script>
-  <script src="icons.js?v=2026-11-30-s75" defer></script>
-  <script src="app.js?v=2026-11-30-s75" defer></script>
-  <script src="ac01.js?v=2026-11-30-s75" defer></script>
-  <script src="vendor/stundenzettel.bundle.js?v=2026-11-30-s75" defer></script>
-  <script src="vendor/planner.bundle.js?v=2026-11-30-s75" defer></script>
-  <script src="vendor/lv.bundle.js?v=2026-11-30-s75" defer></script>
-  <script src="timesheet-view.js?v=2026-11-30-s75" defer></script>
-  <script src="behinderung-view.js?v=2026-11-30-s75" defer></script>
+  <link rel="stylesheet" href="styles.css?v=2026-11-30-s76">
+  <link rel="stylesheet" href="ac01.css?v=2026-11-30-s76">
+  <link rel="stylesheet" href="spacing.css?v=2026-11-30-s76">
+  <script src="vendor/ac01-core.bundle.js?v=2026-11-30-s76" defer></script>
+  <script src="workday-store.js?v=2026-11-30-s76" defer></script>
+  <script src="icons.js?v=2026-11-30-s76" defer></script>
+  <script src="app.js?v=2026-11-30-s76" defer></script>
+  <script src="ac01.js?v=2026-11-30-s76" defer></script>
+  <script src="vendor/stundenzettel.bundle.js?v=2026-11-30-s76" defer></script>
+  <script src="vendor/planner.bundle.js?v=2026-11-30-s76" defer></script>
+  <script src="vendor/lv.bundle.js?v=2026-11-30-s76" defer></script>
+  <script src="timesheet-view.js?v=2026-11-30-s76" defer></script>
+  <script src="behinderung-view.js?v=2026-11-30-s76" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Zum Inhalt springen</a>
@@ -138,7 +138,7 @@
           </div>
         </section>
         <section id="overview-view" class="view pult" hidden aria-labelledby="overview-title"><div class="pult-bar"><h1 id="overview-title">Projekt Planungs- und Leistungsbestand</h1><p>7001 Muster A (fiktiv) · erfundene Daten</p><div class="pult-signale" id="pult-signale" role="group" aria-label="Was Aufmerksamkeit braucht"></div><div class="case-seg pult-teilung" role="group" aria-label="Aufteilung"><button type="button" data-teilung="planer" aria-pressed="true">Planer groß</button><button type="button" data-teilung="lv" aria-pressed="false">LV groß</button></div><span class="demo-chip">DEMO / SYNTHETISCHE DATEN</span></div></section>
-        <section id="pult-baustelle-view" class="view" hidden aria-labelledby="pult-baustelle-title"><div class="pult-area-head"><h2 id="pult-baustelle-title">Baustelle</h2><button type="button" class="btn-icon" data-view="dashboard" title="Mission Control als eigenen Bildschirm öffnen" aria-label="Mission Control als eigenen Bildschirm öffnen"><i class="ic-wrap" data-icon="maximize-2"></i></button></div><div id="pult-tage"></div></section>
+        <section id="pult-baustelle-view" class="view" hidden aria-labelledby="pult-baustelle-title"><div class="pult-area-head"><h2 id="pult-baustelle-title">Baustelle</h2><button type="button" class="btn-icon" data-view="dashboard" title="Mission Control als eigenen Bildschirm öffnen" aria-label="Mission Control als eigenen Bildschirm öffnen"><i class="ic-wrap" data-icon="maximize-2"></i></button></div><div id="pult-tage"></div><p id="pult-ansage" class="sr-only" role="status" aria-live="polite"></p></section>
         <section id="dashboard-view" class="view" aria-labelledby="dashboard-title"><div class="page-head dashboard-head"><div class="ov-title"><h1 id="dashboard-title">Mission <em>Control.</em></h1><p>Was heute erledigt wurde. Was Aufmerksamkeit braucht.</p></div><button class="primary" type="button" id="dashboard-primary" data-view="ac01" data-new-day><i class="ic-wrap" data-icon="plus"></i>Baustellentag erfassen</button></div><div id="draft-notice" class="draft-notice" role="status" aria-live="polite" hidden></div><div id="save-confirmation" class="save-confirmation" role="status" aria-live="polite" hidden></div><div id="open-notice" class="save-confirmation" role="status" aria-live="polite" hidden></div><div id="metrics" class="metrics"></div><div class="dashboard-grid"><section class="panel"><div class="panel-head"><div><h2>Erfasste Tage</h2></div><span id="wd-count" class="count-pill"></span></div><div id="wd-list"></div></section><section class="panel"><div class="panel-head"><div><h2>Ereignisse</h2></div><span id="wd-event-count" class="count-pill"></span></div><div id="wd-events"></div></section></div><div class="dashboard-foot">Synthetische Daten · <span class="storage-note">Nur im Arbeitsspeicher: nach dem Neuladen der Seite ist alles weg</span> · Keine automatische Zustellung<br><button class="outline planner-link" type="button" data-view="planner"><i class="ic-wrap" data-icon="gantt"></i>Planer öffnen</button> <button class="outline" type="button" id="wd-clear" hidden>Gespeicherte Tage löschen</button> <span id="wd-clear-hint" class="wd-clear-hint" role="status" aria-live="polite"></span></div></section>
         <section id="timesheet-view" class="view" hidden aria-labelledby="timesheet-title"><div class="page-head ts-head"><div><h1 id="timesheet-title">Stundenzettel <em>erstellen.</em></h1><p>Einträge auswählen, Angaben ergänzen, prüfen und drucken. Es wird nichts gesendet oder abgelegt.</p></div></div><div id="ts-draft-notice" class="draft-notice" role="status" aria-live="polite" hidden></div><div id="ts-source"></div><div id="ts-host" hidden></div><div class="dashboard-foot">Synthetische Daten · Vorlage nicht freigegeben · <span class="storage-note">Nur im Arbeitsspeicher: nach dem Neuladen der Seite ist alles weg</span></div></section>
         <section id="lv-view" class="view" hidden aria-labelledby="lv-title"><div class="pult-area-head"><h2>Leistungsbestand</h2><button type="button" class="btn-icon" data-view="lv" title="Leistungsbestand als eigenen Bildschirm öffnen" aria-label="Leistungsbestand als eigenen Bildschirm öffnen"><i class="ic-wrap" data-icon="maximize-2"></i></button></div><div class="page-head ts-head"><div class="ov-title"><h1 id="lv-title">Projekt Planungs- und <em>Leistungsbestand.</em></h1><p>Der ursprüngliche Vertrag mit seiner Gliederung und die Nachträge, daneben für jede Position die ausgeführte Menge. Leistungsstände werden nur ergänzt, nie überschrieben.</p></div></div><div id="lv-host"></div><div class="dashboard-foot">Synthetische Daten · Erfundenes Leistungsverzeichnis · Keine echten Daten eingeben · Der Stand wird nur in diesem Browser auf diesem Gerät gemerkt, es wird nichts gesendet · Ein Leistungsstand löst keine Rechnung und keinen Nachtrag aus</div></section>

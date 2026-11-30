@@ -1,4 +1,4 @@
-/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:3527796b938e1701, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/state/projekt-pult.js, src/planner/day-plan.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/behinderung/wording.js, src/planner/plan.js, src/lv/leistungsstand.js, src/lv/nachtrag.js, src/state/day-report.js.
+/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:ddf946c199230870, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/state/projekt-pult.js, src/planner/day-plan.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/behinderung/wording.js, src/planner/plan.js, src/lv/leistungsstand.js, src/lv/nachtrag.js, src/state/day-report.js.
  * Rebuild: node mission-control-spfx/scripts/build-classic-bundle.mjs --entry ac01-core <this file>
  * Synthetic prototype. Templates, hours and checks are drafts, not approved rules. */
 (function () {
@@ -834,7 +834,7 @@ exports.PERIOD_LABELS = [
 "src/planner/plan.js": function (require, exports, module) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.downstreamTasks = exports.checkDependency = exports.removeDependency = exports.addDependency = exports.wouldCreateCycle = exports.endEvent = exports.assessEvent = exports.createEventFromTask = exports.withEventNumbers = exports.eventNumber = exports.EVENT_NUMBER = exports.dispositionByObjekt = exports.weeklyDisposition = exports.occupancyOn = exports.findConflicts = exports.changeAssignment = exports.setAssignmentRange = exports.assignDay = exports.assign = exports.addResource = exports.suggestPlanKey = exports.removeAssignment = exports.findUnderstaffing = exports.moveSoll = exports.sollAfterDrag = exports.updateTask = exports.addTask = exports.addObjekt = exports.taskProblems = exports.emptyPlan = exports.barOnAxis = exports.buildAxis = exports.mondayOf = exports.isoWeek = exports.weekdayOf = exports.diffDays = exports.addDays = exports.isIsoDay = exports.NACHWEIS_ARTEN = exports.JA_NEIN_WERTE = exports.GENUTZT_WERTE = exports.VORHANDEN_WERTE = exports.WIRKUNGEN = exports.parseMemberNames = exports.resourceDisplayName = exports.OBJEKT_NAME = void 0;
+exports.downstreamTasks = exports.checkDependency = exports.removeDependency = exports.addDependency = exports.wouldCreateCycle = exports.endEvent = exports.assessEvent = exports.createEventFromTask = exports.withEventNumbers = exports.eventNumber = exports.EVENT_NUMBER = exports.dispositionByObjekt = exports.weeklyDisposition = exports.occupancyOn = exports.findConflicts = exports.changeAssignment = exports.setAssignmentRange = exports.assignDay = exports.assign = exports.updateResource = exports.addResource = exports.suggestPlanKey = exports.removeAssignment = exports.findUnderstaffing = exports.moveSoll = exports.sollAfterDrag = exports.updateTask = exports.addTask = exports.addObjekt = exports.taskProblems = exports.emptyPlan = exports.barOnAxis = exports.buildAxis = exports.mondayOf = exports.isoWeek = exports.weekdayOf = exports.diffDays = exports.addDays = exports.isIsoDay = exports.NACHWEIS_ARTEN = exports.JA_NEIN_WERTE = exports.GENUTZT_WERTE = exports.VORHANDEN_WERTE = exports.WIRKUNGEN = exports.parseMemberNames = exports.resourceDisplayName = exports.OBJEKT_NAME = void 0;
 const ids_ts_1 = require("../core/ids.js");
 exports.OBJEKT_NAME = /^(\d{4}) (\S.*)$/;
 const resourceDisplayName = (r, maxNames = 3) => {
@@ -1058,6 +1058,21 @@ const addResource = (s, type, label, headcount = 1, members = []) => {
     return { ...s, resources: [...s.resources, { id: (0, ids_ts_1.nextId)('r'), type, label, headcount, ...(names.length ? { members: names } : {}) }] };
 };
 exports.addResource = addResource;
+const updateResource = (s, id, change) => {
+    const old = s.resources.find(r => r.id === id);
+    if (!old)
+        throw new RangeError('unknown resource');
+    if (!change.label.trim())
+        throw new RangeError('Ressource ohne Bezeichnung');
+    const geraet = old.type === 'geraet';
+    if (!geraet && !(Number.isInteger(change.headcount) && change.headcount >= 1))
+        throw new RangeError('Köpfe: eine ganze Zahl ab 1');
+    const names = geraet ? [] : change.members.map(n => n.trim()).filter(Boolean);
+    const { members: _, ...rest } = old;
+    const next = { ...rest, label: change.label, headcount: geraet ? 1 : change.headcount, ...(names.length ? { members: names } : {}) };
+    return { ...s, resources: s.resources.map(r => r.id === id ? next : r) };
+};
+exports.updateResource = updateResource;
 const assign = (s, taskId, resourceId, from, to, plannedHours = 0) => {
     if (!s.tasks.some(t => t.id === taskId))
         throw new RangeError('unknown task');
@@ -1654,5 +1669,5 @@ function applyPrefill(report, view, entries, source) {
     defs[id]((spec) => load(resolve(id, spec)), module.exports, module);
     return module.exports;
   }
-  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:3527796b938e1701" }));
+  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:ddf946c199230870" }));
 })();

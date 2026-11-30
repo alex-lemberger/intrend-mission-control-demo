@@ -879,6 +879,7 @@
     editingKey = key;
     savedSnapshot = snapshot();
     replacePending = false;
+    setHerkunft('');                                    // „please check and then save“ is done
     const summary = summarize(current());
     if (typeof showSavedWorkday === 'function') showSavedWorkday(report, summary, Boolean(existing));
     renderSaveStatus();
