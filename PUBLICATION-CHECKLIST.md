@@ -441,3 +441,10 @@ Erwartet: genau fünf statische Dateien unter `site/`, keine Symlinks und gülti
 - [x] GitHub-Pages-Lauf `46407726584` erfolgreich; SHA-256 aller 15 Dateien stimmt; Release-Token `2026-11-30-s74` in 13 Verweisen; Headless-Chrome-Smoke bestanden.
 - [ ] Nicht geprüft: die neuen Funktionen wurden NICHT auf der Live-Adresse durchgeklickt (gleiche Bytes wie das getestete Paket); Safari, Touch-Gerät, Screenreader.
 
+## s75, 2026-11-30 (altes Tagesbericht-Formular entfernt) — veröffentlicht auf ausdrückliche Anweisung des Nutzers
+
+- [x] Demo-Commit `b901bdc`, Release-Token `2026-11-30-s75`, GitHub-Pages-Lauf `46417300376` erfolgreich, SHA-256 aller 15 Dateien stimmt.
+- [x] Tests: SPFx 516/516, typecheck, Planer 46/46, Stundenzettel 15/15, store 21/21, ui-tests 56/56, Integration 71/71 (privat) und 72/72 (öffentliches Paket).
+- [x] Headless-Chrome-Smoke: zwei Läufe scheiterten, weil die Seite nach festen 1,5 s noch nicht geladen war (Anzeige der Tage leer bzw. noch nicht da); der dritte Lauf (`--verify-live`) bestand vollständig.
+- [ ] Offen: Der Smoke sollte auf das Rendern warten statt auf feste Zeit. Nicht geprüft: Safari, Touch-Gerät, Screenreader.
+
