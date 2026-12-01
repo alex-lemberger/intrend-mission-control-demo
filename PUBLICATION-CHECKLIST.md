@@ -455,3 +455,10 @@ Erwartet: genau fünf statische Dateien unter `site/`, keine Symlinks und gülti
 - [x] Tests: SPFx 520/520, typecheck, Planer 48/48, Stundenzettel 15/15, store 21/21, ui-tests 56/56, Integration 74/74 (privat) und 75/75 (öffentliches Paket); LV 37/37 separat vor dem Commit.
 - [x] Headless-Chrome-Smoke auf der öffentlichen Adresse bestanden.
 - [ ] Nicht geprüft: die neuen Funktionen wurden nicht auf der Live-Adresse durchgeklickt; echtes Telefon, Safari, Screenreader.
+
+## s77, 2026-12-01 (Planer in der unteren Leiste auf dem Telefon) — veröffentlicht auf ausdrückliche Anweisung des Nutzers
+
+- [x] Demo-Commit `b1c2ede`, Release-Token `2026-12-01-s77`, GitHub-Pages-Lauf `46628474535` erfolgreich, SHA-256 aller 15 Dateien stimmt; Prüfschritt des Workflows lokal bestanden.
+- [x] Tests: SPFx 520/520, typecheck, Planer 48/48, Stundenzettel 15/15, store 21/21, ui-tests 56/56, Integration 75/75 (privat) und 76/76 (öffentliches Paket).
+- [x] Headless-Chrome-Smoke auf der öffentlichen Adresse bestanden.
+- [ ] Nicht geprüft: die untere Leiste wurde nicht auf der Live-Adresse angeklickt (nur lokal bei 320 und 390 px); echtes Telefon, Safari, Screenreader. LV-Browsercheck in diesem Lauf nicht ausgeführt (LV nicht geändert).
