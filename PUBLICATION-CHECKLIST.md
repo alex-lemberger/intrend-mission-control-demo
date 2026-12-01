@@ -1,5 +1,14 @@
 # Sicherheits- und Publikationscheckliste
 
+## Bestätigte Veröffentlichung s79 (Audit-Korrekturen am Planer: Namenszeile auf dem Telefon sichtbar, Kurzkennzeichen der Kolonne bei 26 Wochen, Ort in der dichten Leistungszeile) — 2026-12-01, Release-Token `2026-12-01-s79`
+
+- [x] Public static release committed as `a9b43f0` and pushed normally to `origin/main` on the owner's instruction ("да на все 3"). The workflow rules are unchanged.
+- [x] Changes: `site/vendor/planner.bundle.js` and `site/index.html` (token) only. Contents: synthetic only.
+- [x] Allowlist unchanged (15 files); the public workflow's check step replayed locally: pass. Version gate: 13 references carry `?v=2026-12-01-s79`.
+- [x] Functional gate: SPFx 540/540, typecheck clean, planner browser check 50/50, Stundenzettel 15/15, store 21/21, ui-tests 56/56, integration 75/75 (private) and 76/76 (against the public package).
+- [x] Live proof: Pages run `46764959421` (commit `a9b43f0`) succeeded; SHA-256 of all 15 live files matches the local site; the release script's browser smoke on the public URL passed.
+- [ ] Not verified, not blockers: the new views on the live URL by eye, real touch, Safari / real iPhone, screen reader, many Kolonnen on one Leistung.
+
 ## Bestätigte Veröffentlichung s78 (Kolonnen und Geräte als Symbol in der Zeile ihrer Leistung, Namen in einer Zeile; SC-094) — 2026-12-01, Release-Token `2026-12-01-s78`
 
 - [x] Public static release committed as `9958a90` and pushed normally to `origin/main` on the owner's instruction ("давай все 3 и письмо Пете"; commit/push and public release in one instruction). The workflow rules are unchanged.
