@@ -24,7 +24,7 @@
     root.document.body.prepend(banner);
     throw new Error('Mixed asset versions: ac01-core.bundle.js is older than ac01.js');
   }
-  const { splitReasons, toggleDisruptionId, isDisruptionId, disruptionLabel, newAssignment, newEmployee, newEvent, parseDemonstrationText, fromMinutes, normalizeName, employeeLabel, summarize, isPristine, prefillEmployees, applyBulk, addDirectoryEntry } = core;
+  const { splitReasons, toggleDisruptionId, isDisruptionId, disruptionLabel, newAssignment, newEmployee, newEvent, parseDemonstrationText, fromMinutes, employeeLabel, summarize, isPristine, prefillEmployees, applyBulk, addDirectoryEntry } = core;
   const demo = core.createDemoData();
   const { directory, yesterdayEntries, categoryOptions, locationOptions, eventReasons } = demo;
   const peopleOptions = demo.demoPeople;
@@ -60,21 +60,20 @@
   // Calm validation: `summary.missing` mixes two things. "Noch zu klären" = information not entered yet;
   // "Widerspruch" = entered values that contradict each other or are invalid. The core reports the second kind
   // structurally as `summary.conflicts` (a subset of `missing`); nothing here parses message wording.
-  const splitMissing = summary => ({ open: summary.missing.filter(text => !summary.conflicts.includes(text)), conflicts: summary.conflicts });
 
   const employeesEl = $('#ac01-employees');
   const eventsEl = $('#ac01-events');
   const reportEl = $('#ac01-draft');
   const messageEl = $('#ac01-message');
   const current = () => ({ employees, events });
-  const isEmptyDay = () => employees.every(isPristine) && !events.length && !Object.values(extras).some(value => value.trim());
+  const isEmptyDay = () => core.isEmptyDay({ employees, events, extras });
   const findEmployee = element => employees.find(item => item.id === element.closest('[data-employee]')?.dataset.employee);
   const findAssignment = (employee, element) => employee?.assignments.find(item => item.id === element.closest('[data-assignment]')?.dataset.assignment);
 
   const dayReport = () => toDayReport({ projectId: $('#ac01-project').value, date: $('#ac01-date').value, employees, events, extras });
   const snapshot = () => JSON.stringify(dayReport());
   const isDirty = () => snapshot() !== savedSnapshot;
-  const sameKey = (a, b) => Boolean(a && b) && a.projectId === b.projectId && a.date === b.date;
+  const sameKey = core.sameDayKey;
   const projectNameOf = id => projectList.find(item => item.id === id)?.name || id;
 
   // Where an opened day comes from (planner). Above the form: #ac01-message sits inside a folded block and would not be seen.
@@ -141,7 +140,7 @@
   // Compact event row: Ort, Beschreibung and a multi-select of reasons; no time input. Affected people are an optional fold-out.
   // Behinderungsgrund: only for a Baubehinderung, and inside the existing "Foto / Plan" fold-out so the compact event row keeps
   // its height. Quick picks (frequent reasons) first, then the full, grouped and searchable list; wording comes from the catalog.
-  const hasDisruption = event => disruptionCatalog.length > 0 && event.reasons.includes('Baubehinderung');
+  const hasDisruption = event => disruptionCatalog.length > 0 && core.isBehinderung(event);
   const evidenceLabel = event => hasDisruption(event) ? shortLong('Grund, Foto, Plan', 'Grund/Foto') : shortLong('Foto, Planbezug, Markierung', 'Foto / Plan');
   // Counter in the fold-out summary. For a Baubehinderung it counts the chosen reasons too and stays empty instead of "(optional)" to keep the compact row short.
   const evidenceStatus = event => {
@@ -178,7 +177,7 @@
 
   function renderEvents() {
     eventsEl.innerHTML = events.length ? events.map((event, index) => {
-      const affected = event.people.filter(id => employees.some(employee => employee.id === id)).length;
+      const affected = core.presentPeople(event.people, employees).length;
       return `<article class="ac01-event" data-event="${event.id}">
       <strong class="ac01-event-label">Ereignis ${index + 1}</strong>
       <div class="ac01-event-where"><label for="${event.id}-location">Ort / Bauteil</label><input id="${event.id}-location" data-event-field="location" list="ac01-locations" value="${escapeHtml(event.location)}" placeholder="Ort / Bauteil"></div>
@@ -289,10 +288,8 @@
     const note = value => value.trim() ? escapeHtml(value.trim()) : 'nicht angegeben';
     const incomplete = !summary.complete;
     const empty = isEmptyDay();
-    const { open: openInfo, conflicts } = splitMissing(summary);
-    // Orange only for real contradictions, or once the user asked what is open; missing information alone stays calm.
-    const alarm = conflicts.length > 0 || (reviewRequested && openInfo.length > 0);
-    const statusText = empty ? 'Entwurf · noch leer' : conflicts.length ? 'Entwurf · Widersprüche prüfen' : incomplete ? 'Entwurf · Angaben fehlen noch' : 'Entwurf · ungeprüft';
+    const { state, alarm, open: openInfo, conflicts } = core.dayStatus(summary, empty, reviewRequested);
+    const statusText = { empty: 'Entwurf · noch leer', conflict: 'Entwurf · Widersprüche prüfen', incomplete: 'Entwurf · Angaben fehlen noch', unchecked: 'Entwurf · ungeprüft' }[state];
     const clarifyMarkup = !empty && summary.missing.length
       ? `<div class="ac01-missing${alarm ? '' : ' is-calm'}"><strong>Noch zu klären: ${summary.missing.length} ${summary.missing.length === 1 ? 'Angabe' : 'Angaben'}</strong>`
         + (openInfo.length ? `<details${reviewRequested ? ' open' : ''}><summary>Fehlende Angaben (${openInfo.length})</summary><ul>${listItems(openInfo)}</ul></details>` : '')
@@ -328,8 +325,7 @@
     const reasons = Object.entries(summary.reasonCounts).map(([reason, count]) => `${reasonLabel(reason)} ${count}`).join(' · ');
     const open = summary.missing.length;
     const empty = isEmptyDay();
-    const { conflicts } = splitMissing(summary);
-    const alarm = conflicts.length > 0 || (reviewRequested && open > 0);
+    const { alarm, conflicts } = core.dayStatus(summary, empty, reviewRequested);
     const clarifySub = empty ? 'Noch nichts erfasst' : conflicts.length ? `${conflicts.length} ${conflicts.length === 1 ? 'Widerspruch' : 'Widersprüche'} prüfen` : open ? 'Angaben fehlen noch' : 'Entwurf · ungeprüft';
     const stat = (label, value, extra = '') => `<div class="ac01-stat"><small>${label}</small><strong>${value}</strong>${extra ? `<span>${escapeHtml(extra)}</span>` : ''}</div>`;
     overviewEl.innerHTML = stat('Mitarbeitende', `${summary.named}${summary.unnamed && !empty ? ` <em>+${summary.unnamed} ohne Namen</em>` : ''}`)
@@ -439,7 +435,7 @@
   function commitLocation(employee, assignment, row) {
     const value = assignment.locationDraft.trim();
     if (!value) return;
-    if (!assignment.locations.some(location => normalizeName(location) === normalizeName(value))) assignment.locations.push(value);
+    assignment.locations = core.addLocation(assignment.locations, value);
     assignment.locationDraft = '';
     row.querySelector('[data-field="locationDraft"]').value = '';
     row.querySelector('[data-chips]').innerHTML = chipsMarkup(assignment);
@@ -586,9 +582,7 @@
       item.reasons = toggleDisruptionId(item.reasons, event.target.dataset.eventDisruption, event.target.checked);
       syncEvidence(event.target.closest('[data-event]'), item);
     } else if (reason) {
-      // Event types keep their order; disruption codes are kept only while the event is a Baubehinderung.
-      const kinds = event.target.checked ? eventReasons.filter(known => known === reason || item.reasons.includes(known)) : splitReasons(item.reasons).kinds.filter(known => known !== reason);
-      item.reasons = [...kinds, ...(kinds.includes('Baubehinderung') ? splitReasons(item.reasons).disruptionIds : [])];
+      item.reasons = core.setEventKind(item.reasons, reason, event.target.checked, eventReasons);
       const holder = event.target.closest('[data-event]');
       holder.querySelector('[data-disruption]')?.remove();
       const fold = holder.querySelector('.ac01-evidence');
@@ -620,7 +614,7 @@
   // Prefill (synthetic demo data only; nothing is stored) and bulk assignment.
   const toolsMessage = $('#ac01-tools-message'), bulkMessage = $('#ac01-bulk-message'), bulkEl = $('#ac01-bulk');
   const toolsDefault = toolsMessage.textContent;
-  const dropMissingEventPeople = () => events.forEach(item => { item.people = item.people.filter(id => employees.some(employee => employee.id === id)); });
+  const dropMissingEventPeople = () => events.forEach(item => { item.people = core.presentPeople(item.people, employees); });
 
   function runPrefill(names, label, what, note) {
     const before = cloneEmployees();
@@ -864,11 +858,14 @@
   async function saveDay() {
     const key = { projectId: $('#ac01-project').value, date: $('#ac01-date').value };
     const warn = text => { statusEl.textContent = text; statusEl.classList.add('is-warning'); };
-    if (!key.projectId || !key.date) { warn('Bitte Bauprojekt und Datum wählen, bevor der Tag gespeichert wird.'); return; }
-    if (employees.every(isPristine) && !events.length && !Object.values(extras).some(value => value.trim())) { warn('Noch nichts erfasst: Es gibt nichts zu speichern.'); return; }
+    // The rules of saving live in the core (saveCheck); a stored day is only looked up once the day itself can be saved.
+    const check = exists => core.saveCheck({ key, day: { employees, events, extras }, exists, editingKey, replaceConfirmed: replacePending });
+    const early = check(false);
+    if (early === 'missing-key') { warn('Bitte Bauprojekt und Datum wählen, bevor der Tag gespeichert wird.'); return; }
+    if (early === 'empty') { warn('Noch nichts erfasst: Es gibt nichts zu speichern.'); return; }
     const report = dayReport();
     const existing = await workdays.load(key);
-    if (existing && !sameKey(editingKey, key) && !replacePending) {
+    if (check(Boolean(existing)) === 'confirm-replace') {
       replacePending = true;                              // set after the render that precedes this click, reset by the next edit
       renderOverview();
       renderSaveStatus();

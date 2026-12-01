@@ -1,4 +1,4 @@
-/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:ddf946c199230870, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/state/projekt-pult.js, src/planner/day-plan.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/behinderung/wording.js, src/planner/plan.js, src/lv/leistungsstand.js, src/lv/nachtrag.js, src/state/day-report.js.
+/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:f6a24fac34bf1b1e, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/state/projekt-pult.js, src/planner/day-plan.js, src/state/day-edit.js, src/state/day-overview.js, src/timesheet/source.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/behinderung/wording.js, src/planner/plan.js, src/lv/leistungsstand.js, src/lv/nachtrag.js, src/state/day-report.js.
  * Rebuild: node mission-control-spfx/scripts/build-classic-bundle.mjs --entry ac01-core <this file>
  * Synthetic prototype. Templates, hours and checks are drafts, not approved rules. */
 (function () {
@@ -21,7 +21,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.tagBericht = exports.positionenZuTag = exports.positionZuLvRef = exports.pultSignale = exports.projektPult = exports.isStoredDayReport = exports.isIsoDate = exports.breadcrumbTrail = exports.nextFreeDate = exports.copyDayReport = exports.createDemoData = exports.createAC01Demo = void 0;
+exports.planUebernahme = exports.tagBericht = exports.vorgaengeZuPositionen = exports.pultTag = exports.positionenZuTag = exports.positionZuLvRef = exports.pultSignale = exports.projektPult = exports.isStoredDayReport = exports.isIsoDate = exports.breadcrumbTrail = exports.nextFreeDate = exports.copyDayReport = exports.createDemoData = exports.createAC01Demo = void 0;
 __exportStar(require("../core/index.js"), exports);
 var ac01_demo_api_ts_1 = require("./ac01-demo-api.js");
 Object.defineProperty(exports, "createAC01Demo", { enumerable: true, get: function () { return ac01_demo_api_ts_1.createAC01Demo; } });
@@ -41,8 +41,14 @@ Object.defineProperty(exports, "projektPult", { enumerable: true, get: function 
 Object.defineProperty(exports, "pultSignale", { enumerable: true, get: function () { return projekt_pult_ts_1.pultSignale; } });
 Object.defineProperty(exports, "positionZuLvRef", { enumerable: true, get: function () { return projekt_pult_ts_1.positionZuLvRef; } });
 Object.defineProperty(exports, "positionenZuTag", { enumerable: true, get: function () { return projekt_pult_ts_1.positionenZuTag; } });
+Object.defineProperty(exports, "pultTag", { enumerable: true, get: function () { return projekt_pult_ts_1.pultTag; } });
+Object.defineProperty(exports, "vorgaengeZuPositionen", { enumerable: true, get: function () { return projekt_pult_ts_1.vorgaengeZuPositionen; } });
 var day_plan_ts_1 = require("../planner/day-plan.js");
 Object.defineProperty(exports, "tagBericht", { enumerable: true, get: function () { return day_plan_ts_1.tagBericht; } });
+Object.defineProperty(exports, "planUebernahme", { enumerable: true, get: function () { return day_plan_ts_1.planUebernahme; } });
+__exportStar(require("../state/day-edit.js"), exports);
+__exportStar(require("../state/day-overview.js"), exports);
+__exportStar(require("../timesheet/source.js"), exports);
 
 },
 "src/core/index.js": function (require, exports, module) {
@@ -312,13 +318,20 @@ function isStoredDayReport(day, isValidDate = isIsoDate) {
 "src/state/projekt-pult.js": function (require, exports, module) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.vorgaengeZuPositionen = void 0;
+exports.pultTag = pultTag;
 exports.projektPult = projektPult;
 exports.positionZuLvRef = positionZuLvRef;
 exports.positionenZuTag = positionenZuTag;
 exports.pultSignale = pultSignale;
+const summarize_ts_1 = require("../core/summarize.js");
 const plan_ts_1 = require("../planner/plan.js");
 const leistungsstand_ts_1 = require("../lv/leistungsstand.js");
 const nachtrag_ts_1 = require("../lv/nachtrag.js");
+function pultTag(report) {
+    const x = (0, summarize_ts_1.summarize)({ employees: report.employees, events: report.events });
+    return { report, fehlt: x.missing, date: report.date, personen: x.named + x.unnamed, ereignisse: x.eventCount, offen: x.missing.length };
+}
 function treffer(kommission, plan) {
     const objekte = new Set(plan.objekte.filter(o => o.name.startsWith(`${kommission} `)).map(o => o.id));
     const tasks = new Set(plan.tasks.filter(t => objekte.has(t.objektId)).map(t => t.id));
@@ -394,6 +407,8 @@ function pultSignale(e) {
         out.push({ art: 'offen', anzahl: offen.reduce((n, x) => n + x.offen, 0), ziel: { bereich: 'baustelle', datum: offen.map(x => x.date).sort().at(-1) } });
     return out;
 }
+const vorgaengeZuPositionen = (positionIds, tasks, positionen) => tasks.filter(t => { const id = positionZuLvRef(t.lvRef, positionen); return id !== null && positionIds.includes(id); }).map(t => t.id);
+exports.vorgaengeZuPositionen = vorgaengeZuPositionen;
 
 },
 "src/planner/day-plan.js": function (require, exports, module) {
@@ -401,6 +416,7 @@ function pultSignale(e) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.tagAusPlan = void 0;
 exports.tagBericht = tagBericht;
+exports.planUebernahme = planUebernahme;
 const factories_ts_1 = require("../core/factories.js");
 const time_ts_1 = require("../core/time.js");
 const day_report_ts_1 = require("../state/day-report.js");
@@ -453,6 +469,122 @@ function tagBericht(tag, projectId) {
         extras: { equipment: [...geraete].join(', '), material: '', contacts: '' }
     };
     return { report, prefill: employees.map(e => e.id) };
+}
+function planUebernahme(input) {
+    return { ask: input.draftDirty && !input.discardConfirmed, action: input.hasSaved ? 'open-saved' : 'take-over' };
+}
+
+},
+"src/state/day-edit.js": function (require, exports, module) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.presentPeople = exports.sameDayKey = exports.isEmptyDay = void 0;
+exports.saveCheck = saveCheck;
+exports.addLocation = addLocation;
+exports.setEventKind = setEventKind;
+exports.dayStatus = dayStatus;
+const disruption_ts_1 = require("../core/disruption.js");
+const prefill_ts_1 = require("../core/prefill.js");
+const time_ts_1 = require("../core/time.js");
+const day_overview_ts_1 = require("./day-overview.js");
+const isEmptyDay = (day) => day.employees.every(prefill_ts_1.isPristine) && !day.events.length && !Object.values(day.extras).some(value => value.trim());
+exports.isEmptyDay = isEmptyDay;
+const sameDayKey = (a, b) => Boolean(a && b) && a.projectId === b.projectId && a.date === b.date;
+exports.sameDayKey = sameDayKey;
+function saveCheck(input) {
+    if (!input.key.projectId || !input.key.date)
+        return 'missing-key';
+    if ((0, exports.isEmptyDay)(input.day))
+        return 'empty';
+    if (input.exists && !(0, exports.sameDayKey)(input.editingKey, input.key) && !input.replaceConfirmed)
+        return 'confirm-replace';
+    return 'save';
+}
+function addLocation(locations, value) {
+    const place = value.trim();
+    return !place || locations.some(known => (0, time_ts_1.normalizeName)(known) === (0, time_ts_1.normalizeName)(place)) ? [...locations] : [...locations, place];
+}
+function setEventKind(reasons, kind, on, kinds) {
+    const split = (0, disruption_ts_1.splitReasons)(reasons);
+    const next = on ? kinds.filter(known => known === kind || reasons.includes(known)) : split.kinds.filter(known => known !== kind);
+    return [...next, ...((0, day_overview_ts_1.isBehinderung)({ reasons: next }) ? split.disruptionIds : [])];
+}
+const presentPeople = (ids, employees) => ids.filter(id => employees.some(employee => employee.id === id));
+exports.presentPeople = presentPeople;
+function dayStatus(summary, empty, reviewRequested) {
+    const open = summary.missing.filter(text => !summary.conflicts.includes(text));
+    const conflicts = summary.conflicts;
+    const state = empty ? 'empty' : conflicts.length ? 'conflict' : summary.complete ? 'unchecked' : 'incomplete';
+    return { state, alarm: conflicts.length > 0 || (reviewRequested && open.length > 0), open, conflicts };
+}
+
+},
+"src/state/day-overview.js": function (require, exports, module) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.assignmentParts = exports.dayPlaces = exports.nextDayStep = exports.behinderungEvents = exports.isBehinderung = exports.BEHINDERUNG = void 0;
+exports.workCounts = workCounts;
+exports.groupSameWork = groupSameWork;
+exports.BEHINDERUNG = 'Baubehinderung';
+const isBehinderung = (event) => event.reasons.includes(exports.BEHINDERUNG);
+exports.isBehinderung = isBehinderung;
+const behinderungEvents = (events) => events.map((event, index) => ({ event, index })).filter(({ event }) => (0, exports.isBehinderung)(event));
+exports.behinderungEvents = behinderungEvents;
+const nextDayStep = (summary) => (summary.missing.length ? 'complete-entries' : 'timesheet');
+exports.nextDayStep = nextDayStep;
+function workCounts(rows) {
+    const counts = new Map();
+    for (const row of rows) {
+        const work = row.work.trim() || row.lv.trim() || null;
+        counts.set(work, (counts.get(work) ?? 0) + 1);
+    }
+    return [...counts].map(([work, lines]) => ({ work, lines })).sort((a, b) => b.lines - a.lines);
+}
+const dayPlaces = (rows) => [...new Set(rows.flatMap(row => row.locations))];
+exports.dayPlaces = dayPlaces;
+const assignmentParts = (a) => [a.start || a.end ? `${a.start || '?'}–${a.end || '?'}` : '', a.work, a.locations.join(', '), a.lv].filter(Boolean);
+exports.assignmentParts = assignmentParts;
+function groupSameWork(employees) {
+    const groups = new Map();
+    employees.forEach((employee, index) => {
+        const lines = employee.assignments.map(exports.assignmentParts).filter(parts => parts.length);
+        const key = JSON.stringify(lines.map(parts => parts.join(' · ')));
+        const group = groups.get(key) ?? { people: [], lines };
+        group.people.push({ employee, index });
+        groups.set(key, group);
+    });
+    return [...groups.values()];
+}
+
+},
+"src/timesheet/source.js": function (require, exports, module) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.lineCount = exports.otherDaysOfProject = void 0;
+exports.groupByProject = groupByProject;
+exports.createSequence = createSequence;
+const otherDaysOfProject = (report, days) => days.filter(day => day.projectId === report.projectId && day.date !== report.date);
+exports.otherDaysOfProject = otherDaysOfProject;
+const lineCount = (report) => report.employees.reduce((n, employee) => n + employee.assignments.length, 0);
+exports.lineCount = lineCount;
+function groupByProject(days) {
+    const groups = new Map();
+    for (const day of days) {
+        const group = groups.get(day.projectId) ?? { projectId: day.projectId, anchor: day.date, days: [] };
+        group.days.push(day);
+        groups.set(day.projectId, group);
+    }
+    return [...groups.values()];
+}
+function createSequence() {
+    const projects = new Map();
+    return ({ projectId, date }) => {
+        const numbers = projects.get(projectId) ?? new Map();
+        projects.set(projectId, numbers);
+        if (!numbers.has(date))
+            numbers.set(date, numbers.size + 1);
+        return numbers.get(date);
+    };
 }
 
 },
@@ -1669,5 +1801,5 @@ function applyPrefill(report, view, entries, source) {
     defs[id]((spec) => load(resolve(id, spec)), module.exports, module);
     return module.exports;
   }
-  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:ddf946c199230870" }));
+  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:f6a24fac34bf1b1e" }));
 })();

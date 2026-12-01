@@ -201,14 +201,15 @@ const planDialog = $('#plan-dialog');
 let planTag = null;
 async function uebernimmTag(tag, { verwerfen = false } = {}) {
   const gespeichert = await WorkdayStore.store.load({ projectId: PULT.projectId, date: tag.date });
-  if (!verwerfen && editorDirty()) {
+  const schritt = AC01Core.planUebernahme({ draftDirty: editorDirty(), hasSaved: Boolean(gespeichert), discardConfirmed: verwerfen });
+  if (schritt.ask) {
     planTag = tag;                                             // the question says what will really happen: a saved day is only opened
     $('#plan-text').textContent = `Im Baustellentag liegt ein ungespeicherter Entwurf (${draftLabel()}).` + (gespeichert ? ' Für den gewählten Tag gibt es schon einen gespeicherten Stand: Er würde geöffnet, aus dem Planer wird nichts übernommen.' : '');
     $('#plan-replace').textContent = gespeichert ? 'Entwurf verwerfen und gespeicherten Tag öffnen' : 'Entwurf verwerfen und übernehmen';
     planDialog.showModal(); $('#plan-keep').focus();
     return;
   }
-  if (gespeichert) {
+  if (schritt.action === 'open-saved') {
     AC01Workday.open(gespeichert);
     AC01Workday.notice('Für diesen Tag gibt es schon einen gespeicherten Stand. Er wurde geöffnet; aus dem Planer wurde nichts übernommen.');
   } else {
@@ -340,10 +341,7 @@ async function refreshPult() {
   const repo = lvApi ? lvApi.repository() : null;
   const bestand = repo ? await repo.ladeBestand(PULT.kommission) : null;
   const nachtraege = repo && bestand ? await repo.ladeNachtragspositionen(PULT.kommission) : [];
-  const tage = (await WorkdayStore.store.list()).filter(r => r.projectId === PULT.projectId).map(r => {
-    const x = AC01Demo.summarize({ employees: r.employees, events: r.events });
-    return { report: r, fehlt: x.missing, date: r.date, personen: x.named + x.unnamed, ereignisse: x.eventCount, offen: x.missing.length };
-  }).sort((a, b) => b.date.localeCompare(a.date));
+  const tage = (await WorkdayStore.store.list()).filter(r => r.projectId === PULT.projectId).map(r => AC01Core.pultTag(r)).sort((a, b) => b.date.localeCompare(a.date));
   if (token !== pultToken || state.view !== 'overview') return;
   if (!bestand || (window.PlannerApp && !plan)) pultTimer = setTimeout(refreshPult, 150);      // a module is still loading
   const planOderLeer = plan || { objekte: [], tasks: [], resources: [], assignments: [], events: [], dependencies: [] };
@@ -368,14 +366,8 @@ async function refreshPult() {
 const pultOffen = new Set();
 function tagInfo(t) {
   const r = t.report, zeile = teile => teile.filter(Boolean).join(' · ');
-  // People with exactly the same lines (a Kolonne) are named together and the lines are said once.
-  const gruppen = new Map();
-  r.employees.forEach((p, i) => {
-    const zeilen = p.assignments.map(a => zeile([a.start || a.end ? `${a.start || '?'}–${a.end || '?'}` : '', a.work, a.locations.join(', '), a.lv])).filter(Boolean);
-    const key = JSON.stringify(zeilen), gruppe = gruppen.get(key) ?? { namen: [], zeilen };
-    gruppe.namen.push(empLabel(p, i)); gruppen.set(key, gruppe);
-  });
-  const personen = [...gruppen.values()].map(g => `<li><strong>${esc(g.namen.join(', '))}</strong>${g.zeilen.map(z => `<span>${esc(z)}</span>`).join('')}</li>`).join('');
+  // People with exactly the same lines (a Kolonne) are named together and the lines are said once (core: groupSameWork).
+  const personen = AC01Core.groupSameWork(r.employees).map(g => `<li><strong>${esc(g.people.map(p => empLabel(p.employee, p.index)).join(', '))}</strong>${g.lines.map(l => `<span>${esc(l.join(' · '))}</span>`).join('')}</li>`).join('');
   const ereignisse = r.events.map(v => `<li>${esc(zeile([v.reasons.map(g => AC01Core.isDisruptionId(g) ? DisruptionCatalog.label(g) : g).join(', '), v.location, v.description]) || 'Ereignis ohne Angaben')}</li>`).join('');
   const weitere = [['Geräte', r.extras.equipment], ['Material', r.extras.material], ['Kontakte', r.extras.contacts]].filter(([, v]) => v.trim()).map(([k, v]) => `<li><strong>${k}</strong><span>${esc(v)}</span></li>`).join('');
   const fehlt = t.fehlt.length ? `<div class="pult-tag-fehlt"><p>Noch zu klären</p><ul>${t.fehlt.map(f => `<li>${esc(f)}</li>`).join('')}</ul></div>` : '';   // the core's own wording, nothing added
@@ -401,7 +393,7 @@ function markiereTag(datum) {
   const tag = pultDaten.tage?.find(t => t.date === datum);
   const ids = tag ? AC01Core.positionenZuTag(tag.report, pultDaten.positionen) : [];
   lvApi?.markiere(ids);
-  const vorgaenge = pultDaten.tasks.filter(t => ids.includes(positionVon(t))).map(t => t.id);
+  const vorgaenge = AC01Core.vorgaengeZuPositionen(ids, pultDaten.tasks, pultDaten.positionen);
   plannerApi?.markiere(vorgaenge);
   return { positionen: ids.length, vorgaenge: vorgaenge.length };
 }
@@ -422,7 +414,7 @@ document.addEventListener('click', e => {
 const positionVon = task => AC01Core.positionZuLvRef(task.lvRef, pultDaten.positionen);
 function waehlePosition(positionId) {
   lvApi?.markiere(positionId);
-  plannerApi?.markiere(pultDaten.tasks.filter(t => positionVon(t) === positionId).map(t => t.id));
+  plannerApi?.markiere(AC01Core.vorgaengeZuPositionen([positionId], pultDaten.tasks, pultDaten.positionen));
 }
 function waehleVorgang(taskId) {
   const task = pultDaten.tasks.find(t => t.id === taskId); if (!task) return;
@@ -452,23 +444,22 @@ async function renderDashboard(){
   renderStorageNotes(rows.length);
   // Compact card per saved day: figures, status and a short preview. Everything else is one click away: the day opens in AC-01.
   const top = (items,max) => items.length>max ? `${items.slice(0,max).join(', ')} <em>und ${items.length-max} weitere</em>` : items.join(', ');
-  const count = values => { const m=new Map(); values.forEach(v=>m.set(v,(m.get(v)||0)+1)); return [...m].sort((a,b)=>b[1]-a[1]); };   // stable: ties keep first-seen order
   const card = ({report:r,summary:x}) => {
     const rowKey = `${r.projectId}|${r.date}`, detailId = `wd-detail-${++detailSeq}`, isOpen = openDetails.has(rowKey);
     const dayName = `${project(r.projectId).name}, ${dateText(r.date)}`;
     // Behinderung events of this day: one document-draft action each (position n = place of the event in the day)
-    const bhEvents = r.events.map((v, i) => ({ v, i })).filter(({ v }) => v.reasons.includes('Baubehinderung'));
+    const bhEvents = AC01Core.behinderungEvents(r.events);
     const time = x.earliest===null && x.latest===null ? '–' : `${x.earliest===null?'?':hm(x.earliest)}–${x.latest===null?'?':hm(x.latest)}`;
     const reasons = Object.entries(x.reasonCounts).map(([k,n])=>`<span class="badge orange">${esc(reasonShort[k]||k)} ${n}</span>`).join('');
     const rowsAll = r.employees.flatMap(e=>e.assignments);
     const people = r.employees.map((e,i)=>esc(empLabel(e,i)));
-    const work = count(rowsAll.map(a=>a.work.trim()||a.lv.trim()||'Tätigkeit fehlt')).map(([k,n])=>k==='Tätigkeit fehlt' ? `ohne Tätigkeit: ${n} ${n===1?'Zeile':'Zeilen'}` : `${esc(k)}: ${n} ${n===1?'Zeile':'Zeilen'}`);
-    const places = [...new Set(rowsAll.flatMap(a=>a.locations))].map(esc);
+    const work = AC01Core.workCounts(rowsAll).map(({work:k,lines:n})=>`${k===null?'ohne Tätigkeit':esc(k)}: ${n} ${n===1?'Zeile':'Zeilen'}`);
+    const places = AC01Core.dayPlaces(rowsAll).map(esc);
     const filled = [['Geräte',r.extras.equipment],['Material',r.extras.material],['Kontakte / Anordnungen',r.extras.contacts]].filter(([,v])=>v.trim()).map(([k])=>k);
     const dd = (cls,label,value) => `<div><dt>${label}</dt><dd class="${cls}">${value}</dd></div>`;
     // Next action from known validation results only (no new state, no gate): open items -> editing is the primary action,
     // otherwise the Stundenzettel. A Stundenzettel stays available either way; its own hints show what is missing there.
-    const open = x.missing.length, conflicts = x.conflicts.length;
+    const open = x.missing.length, conflicts = x.conflicts.length, complete = AC01Core.nextDayStep(x) === 'timesheet';
     const clarify = open ? `<span class="badge orange">Noch zu klären: ${open} ${open===1?'Angabe':'Angaben'}</span>${conflicts?`<span class="badge red">${conflicts} ${conflicts===1?'Widerspruch':'Widersprüche'} prüfen</span>`:''}` : '<span class="badge">Keine fehlenden Angaben erkannt</span>';
     // "Angaben ergänzen" (the primary action of an incomplete day) keeps its words; the plain edit action is the pencil alone (name in aria-label / title).
     const edit = (primary) => open&&primary
@@ -477,8 +468,8 @@ async function renderDashboard(){
     const sheet = (primary) => `<button class="${primary?'primary':'outline'} wd-timesheet" type="button" data-ts-open aria-label="Stundenzettel erstellen, ${esc(dayName)}"><i class="ic-wrap" data-icon="file-text"></i>Stundenzettel</button>`;
     const unnamedNote = x.unnamed ? ` <em>+${x.unnamed} ohne Namen</em>` : '';
     const copyBtn = `<button class="outline wd-copy" type="button" data-wd-copy aria-label="Baustellentag kopieren, ${esc(dayName)}" title="Als neuen Tag kopieren"><i class="ic-wrap" data-icon="copy"></i></button>`;
-    const docBtns = bhEvents.map(({ v, i }) => { const label = bhEvents.length > 1 ? `Behinderungsanzeige-Entwurf öffnen, Ereignis ${i + 1}` : 'Behinderungsanzeige-Entwurf öffnen'; return `<button class="outline wd-doc wd-doc-icon" type="button" data-bh-open data-project="${esc(r.projectId)}" data-date="${esc(r.date)}" data-event="${esc(v.id)}" aria-label="${label}" title="${label}"><i class="ic-wrap" data-icon="triangle-alert"></i></button>`; }).join('');
-    return `<tbody class="wd-day" role="rowgroup" data-project="${esc(r.projectId)}" data-date="${esc(r.date)}"><tr class="wd-main" role="row"><td class="wd-c-toggle" role="cell"><button class="wd-toggle" type="button" data-wd-toggle aria-expanded="${isOpen}" aria-controls="${detailId}" aria-label="Details zu ${esc(dayName)}"><i class="ic-wrap" data-icon="chevron-down"></i></button></td><th scope="row" role="rowheader" class="wd-c-date"><span class="wd-day-date">${esc(dateText(r.date))}</span><span class="wd-c-time"><span class="sr-only">Zeit: </span>${time}</span></th><td role="cell" class="wd-c-people wd-num" data-label="Mitarbeitende">${x.named}${unnamedNote}</td><td role="cell" class="wd-c-lines wd-num" data-label="Arbeitszeilen">${x.assignmentCount}</td><td role="cell" class="wd-c-events wd-num" data-label="Ereignisse">${x.eventCount}</td><td role="cell" class="wd-status" data-label="Status"><span class="badge" title="Gespeichert heißt nur: so erfasst. Nicht geprüft oder freigegeben.">Gespeichert · ungeprüft</span>${clarify}</td><td role="cell" class="wd-c-actions"><div class="wd-open-row">${open ? edit(true)+sheet(false) : sheet(true)+edit(false)}${copyBtn}${docBtns}</div></td></tr><tr class="wd-detail" role="row" id="${detailId}"${isOpen?'':' hidden'}><td role="cell" colspan="7"><div class="wd-detail-body">${reasons?`<div class="item-meta">${reasons}</div>`:''}<dl class="wd-preview">${dd('wd-preview-people','Mitarbeitende',people.length?top(people,5):'noch keine')}${dd('wd-preview-work','Tätigkeiten',work.length?top(work,4):'noch keine')}${dd('wd-preview-places','Orte / Bauteile',places.length?top(places,4):'keine')}${dd('wd-preview-extras','Weitere Tagesangaben',filled.length?filled.join(', ')+' erfasst':'keine')}</dl></div></td></tr></tbody>`;
+    const docBtns = bhEvents.map(({ event: v, index: i }) => { const label = bhEvents.length > 1 ? `Behinderungsanzeige-Entwurf öffnen, Ereignis ${i + 1}` : 'Behinderungsanzeige-Entwurf öffnen'; return `<button class="outline wd-doc wd-doc-icon" type="button" data-bh-open data-project="${esc(r.projectId)}" data-date="${esc(r.date)}" data-event="${esc(v.id)}" aria-label="${label}" title="${label}"><i class="ic-wrap" data-icon="triangle-alert"></i></button>`; }).join('');
+    return `<tbody class="wd-day" role="rowgroup" data-project="${esc(r.projectId)}" data-date="${esc(r.date)}"><tr class="wd-main" role="row"><td class="wd-c-toggle" role="cell"><button class="wd-toggle" type="button" data-wd-toggle aria-expanded="${isOpen}" aria-controls="${detailId}" aria-label="Details zu ${esc(dayName)}"><i class="ic-wrap" data-icon="chevron-down"></i></button></td><th scope="row" role="rowheader" class="wd-c-date"><span class="wd-day-date">${esc(dateText(r.date))}</span><span class="wd-c-time"><span class="sr-only">Zeit: </span>${time}</span></th><td role="cell" class="wd-c-people wd-num" data-label="Mitarbeitende">${x.named}${unnamedNote}</td><td role="cell" class="wd-c-lines wd-num" data-label="Arbeitszeilen">${x.assignmentCount}</td><td role="cell" class="wd-c-events wd-num" data-label="Ereignisse">${x.eventCount}</td><td role="cell" class="wd-status" data-label="Status"><span class="badge" title="Gespeichert heißt nur: so erfasst. Nicht geprüft oder freigegeben.">Gespeichert · ungeprüft</span>${clarify}</td><td role="cell" class="wd-c-actions"><div class="wd-open-row">${complete ? sheet(true)+edit(false) : edit(true)+sheet(false)}${copyBtn}${docBtns}</div></td></tr><tr class="wd-detail" role="row" id="${detailId}"${isOpen?'':' hidden'}><td role="cell" colspan="7"><div class="wd-detail-body">${reasons?`<div class="item-meta">${reasons}</div>`:''}<dl class="wd-preview">${dd('wd-preview-people','Mitarbeitende',people.length?top(people,5):'noch keine')}${dd('wd-preview-work','Tätigkeiten',work.length?top(work,4):'noch keine')}${dd('wd-preview-places','Orte / Bauteile',places.length?top(places,4):'keine')}${dd('wd-preview-extras','Weitere Tagesangaben',filled.length?filled.join(', ')+' erfasst':'keine')}</dl></div></td></tr></tbody>`;
   };
   // Stable partition: WorkdayStore order stays visible both between projects and inside each project.
   const projects = [];
@@ -495,7 +486,7 @@ async function renderDashboard(){
   alignDetailColumns();
   const evAll = rows.flatMap(({report:r}) => r.events.map(v=>({v,r})));
   $('#wd-event-count').textContent = `${evAll.length} ${evAll.length===1?'Ereignis':'Ereignisse'}`;
-  $('#wd-events').innerHTML = evAll.map(({v,r})=>`<div class="wd-event-row"><button class="list-item wd-event" type="button" data-wd-open data-project="${esc(r.projectId)}" data-date="${esc(r.date)}"><div class="item-top"><strong>${esc(v.description.trim().slice(0,62)||'Beschreibung fehlt')}</strong><span class="item-arrow" aria-hidden="true">↗</span></div><div class="item-sub">${esc(project(r.projectId).name)} · ${esc(dateText(r.date))} · Ort: ${esc(v.location.trim()||'fehlt')}</div><div class="item-meta">${v.reasons.map(k=>`<span class="badge ${k==='Baubehinderung'?'red':'orange'}">${esc(reasonShort[k]||(globalThis.DisruptionCatalog?globalThis.DisruptionCatalog.label(k):k))}</span>`).join('')||'<span class="badge">Grund fehlt</span>'}<span class="badge">Gespeichert · ungeprüft</span></div></button>${v.reasons.includes('Baubehinderung')?`<div class="wd-doc-row"><button class="outline wd-doc" type="button" title="Behinderungsanzeige als Entwurf" aria-label="Behinderungsanzeige als Entwurf" data-bh-open data-project="${esc(r.projectId)}" data-date="${esc(r.date)}" data-event="${esc(v.id)}"><i class="ic-wrap" data-icon="triangle-alert"></i>Behinderungsanzeige-Entwurf</button></div>`:''}</div>`).join('') || '<div class="empty">Keine besonderen Ereignisse erfasst.</div>';
+  $('#wd-events').innerHTML = evAll.map(({v,r})=>`<div class="wd-event-row"><button class="list-item wd-event" type="button" data-wd-open data-project="${esc(r.projectId)}" data-date="${esc(r.date)}"><div class="item-top"><strong>${esc(v.description.trim().slice(0,62)||'Beschreibung fehlt')}</strong><span class="item-arrow" aria-hidden="true">↗</span></div><div class="item-sub">${esc(project(r.projectId).name)} · ${esc(dateText(r.date))} · Ort: ${esc(v.location.trim()||'fehlt')}</div><div class="item-meta">${v.reasons.map(k=>`<span class="badge ${k==='Baubehinderung'?'red':'orange'}">${esc(reasonShort[k]||(globalThis.DisruptionCatalog?globalThis.DisruptionCatalog.label(k):k))}</span>`).join('')||'<span class="badge">Grund fehlt</span>'}<span class="badge">Gespeichert · ungeprüft</span></div></button>${AC01Core.isBehinderung(v)?`<div class="wd-doc-row"><button class="outline wd-doc" type="button" title="Behinderungsanzeige als Entwurf" aria-label="Behinderungsanzeige als Entwurf" data-bh-open data-project="${esc(r.projectId)}" data-date="${esc(r.date)}" data-event="${esc(v.id)}"><i class="ic-wrap" data-icon="triangle-alert"></i>Behinderungsanzeige-Entwurf</button></div>`:''}</div>`).join('') || '<div class="empty">Keine besonderen Ereignisse erfasst.</div>';
 
 }
 
@@ -504,10 +495,10 @@ function showSavedWorkday(report, summary, replaced){
   $('#open-notice').hidden=true;
   $('#save-confirmation').hidden=false;
   const MEMNOTE=WorkdayStore.store.isPersistent() ? ' Nur in diesem Browser gespeichert; nichts wird gesendet.' : ' Nur im Arbeitsspeicher; nach dem Neuladen der Seite weg.';
-  const text=`✓ Baustellentag für ${project(report.projectId).name} am ${dateText(report.date)} ${replaced?'aktualisiert':'gespeichert'} · ${summary.named} Mitarbeitende · ${summary.assignmentCount} Arbeitszeilen · ${summary.eventCount} ${summary.eventCount===1?'Ereignis':'Ereignisse'}. ${summary.missing.length?`Noch zu klären: ${summary.missing.length}.`:`Mögliche nächste Schritte stehen an der Tageskarte: Stundenzettel${report.events.some(v => v.reasons.includes('Baubehinderung')) ? ' · Behinderungsanzeige-Entwurf' : ''}.`}${MEMNOTE}`;
-  const bh = report.events.map((v,i)=>({v,i})).filter(x=>x.v.reasons.includes('Baubehinderung'));
+  const text=`✓ Baustellentag für ${project(report.projectId).name} am ${dateText(report.date)} ${replaced?'aktualisiert':'gespeichert'} · ${summary.named} Mitarbeitende · ${summary.assignmentCount} Arbeitszeilen · ${summary.eventCount} ${summary.eventCount===1?'Ereignis':'Ereignisse'}. ${summary.missing.length?`Noch zu klären: ${summary.missing.length}.`:`Mögliche nächste Schritte stehen an der Tageskarte: Stundenzettel${AC01Core.behinderungEvents(report.events).length ? ' · Behinderungsanzeige-Entwurf' : ''}.`}${MEMNOTE}`;
+  const bh = AC01Core.behinderungEvents(report.events);
   const at = `data-project="${esc(report.projectId)}" data-date="${esc(report.date)}"`;
-  $('#save-confirmation').innerHTML = `<span class="sc-text">${esc(text.replace(MEMNOTE,''))}<span class="sc-mem">${esc(MEMNOTE)}</span></span><span class="sc-actions" ${at}><button class="outline" type="button" data-wd-open><i class="ic-wrap" data-icon="pencil"></i>Weiter bearbeiten</button><button class="outline" type="button" data-ts-open><i class="ic-wrap" data-icon="file-text"></i><span class="sc-long">Stundenzettel für dieses Projekt</span><span class="sc-short">Stundenzettel</span></button>${bh.map(x=>`<button class="outline" type="button" data-bh-open ${at} data-event="${esc(x.v.id)}"><i class="ic-wrap" data-icon="triangle-alert"></i><span class="sc-long">Behinderungsanzeige-Entwurf</span><span class="sc-short">Behinderung</span>${bh.length>1?` (Ereignis ${x.i+1})`:''}</button>`).join('')}</span>`;
+  $('#save-confirmation').innerHTML = `<span class="sc-text">${esc(text.replace(MEMNOTE,''))}<span class="sc-mem">${esc(MEMNOTE)}</span></span><span class="sc-actions" ${at}><button class="outline" type="button" data-wd-open><i class="ic-wrap" data-icon="pencil"></i>Weiter bearbeiten</button><button class="outline" type="button" data-ts-open><i class="ic-wrap" data-icon="file-text"></i><span class="sc-long">Stundenzettel für dieses Projekt</span><span class="sc-short">Stundenzettel</span></button>${bh.map(x=>`<button class="outline" type="button" data-bh-open ${at} data-event="${esc(x.event.id)}"><i class="ic-wrap" data-icon="triangle-alert"></i><span class="sc-long">Behinderungsanzeige-Entwurf</span><span class="sc-short">Behinderung</span>${bh.length>1?` (Ereignis ${x.index+1})`:''}</button>`).join('')}</span>`;
   switchView('dashboard');
 }
 // Reopening replaces the day in AC-01; unsaved changes there need a second, explicit click.

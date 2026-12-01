@@ -14,16 +14,10 @@
   let mounted = null;                // { key, reportJson, api }
   let token = 0;
   const keyOf = k => JSON.stringify([k.projectId, k.date]);
-  // Running number within a project, for this page session only: the first Stundenzettel started for a project is 1, the next 2 ...
-  // A day keeps its number when reopened. It is a proposal (no numbering rule is approved) and is lost on reload like everything else.
-  const sequences = new Map();   // projectId -> Map(day key -> sequence)
-  function sequenceFor(k) {
-    const perProject = sequences.get(k.projectId) ?? sequences.set(k.projectId, new Map()).get(k.projectId);
-    if (!perProject.has(keyOf(k))) perProject.set(keyOf(k), perProject.size + 1);
-    return perProject.get(keyOf(k));
-  }
+  // Running number within a project, for this page session only (core: createSequence; a proposal, lost on reload like everything else).
+  const sequenceFor = AC01Core.createSequence();
   const localToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-  const lines = r => r.employees.reduce((n, e) => n + e.assignments.length, 0);
+  const lines = r => AC01Core.lineCount(r);
   const dmy = iso => { const [y, m, d] = iso.split('-'); return `${d}.${m}.${y}`; };
 
   function shadow() {
@@ -53,7 +47,7 @@
     if (!report) { current = null; host.hidden = true; renderChooser(days); renderDraftNotices(); return; }
 
     // Other saved days of the same project may go into the same Stundenzettel (several worked days in one document). A change to any of them restarts the draft.
-    const moreReports = days.filter(d => d.projectId === report.projectId && d.date !== report.date);
+    const moreReports = AC01Core.otherDaysOfProject(report, days);
     const reportJson = JSON.stringify([report, ...moreReports]);
     const cached = drafts.get(keyOf(current));
     const restore = cached && cached.reportJson === reportJson ? cached.state : undefined;
@@ -83,12 +77,7 @@
 
   // One row per project. The store lists newest first, so the first listed day of a project is the anchor for data-date.
   function renderChooser(days) {
-    const groups = [];
-    days.forEach(r => {
-      let group = groups.find(item => item.projectId === r.projectId);
-      if (!group) groups.push((group = { projectId: r.projectId, anchor: r.date, days: [] }));
-      group.days.push(r);
-    });
+    const groups = AC01Core.groupByProject(days);
     const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
     $('#ts-source').innerHTML = days.length
       ? `<section class="panel ts-choose"><div class="panel-head"><div><h2>Für welches Bauprojekt?</h2></div><span class="count-pill">${plural(groups.length, 'Bauprojekt', 'Bauprojekte')}</span></div>${groups.map(g =>
