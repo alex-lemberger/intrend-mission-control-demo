@@ -1,5 +1,15 @@
 # Sicherheits- und Publikationscheckliste
 
+## Bestätigte Veröffentlichung s78 (Kolonnen und Geräte als Symbol in der Zeile ihrer Leistung, Namen in einer Zeile; SC-094) — 2026-12-01, Release-Token `2026-12-01-s78`
+
+- [x] Public static release committed as `9958a90` and pushed normally to `origin/main` on the owner's instruction ("давай все 3 и письмо Пете"; commit/push and public release in one instruction). The workflow rules are unchanged.
+- [x] Changes: `site/vendor/planner.bundle.js` (no row per Kolonne; assignments are symbols in lanes inside the row of their Leistung; names of Kolonnen and Geräte in one line; double booking marks the overlapping symbols), `site/vendor/ac01-core.bundle.js`, `site/ac01.js`, `site/app.js`, `site/timesheet-view.js` (rules moved into the core earlier on 2026-12-01, not published before; behaviour meant to be unchanged), `site/index.html` (token). Contents: synthetic only.
+- [x] Allowlist unchanged (15 files); the public workflow's check step replayed locally: pass.
+- [x] Version gate: 13 references carry `?v=2026-12-01-s78`.
+- [x] Functional gate: SPFx 540/540, typecheck clean, planner browser check 49/49, Stundenzettel 15/15, store 21/21, integration ui-tests 56/56, integration 75/75 (private) and 76/76 (against the public package).
+- [x] Live proof: Pages run `46757506868` (commit `9958a90`) succeeded; SHA-256 of all 15 live files matches the local site; the release script's browser smoke on the public URL passed.
+- [ ] Not verified, not blockers: the new planner picture on the live URL by eye, „Planer groß“ by eye, touch, Safari / real iPhone, screen reader, many Kolonnen on one Leistung; the moved rules were not clicked through on the live URL.
+
 ## Bestätigte Veröffentlichung s60 (Leistungsverzeichnis mit erfundenem LV, im Browser gemerkt; Planer-Schaltflächen primär) — 2026-11-21, Release-Token `2026-11-21-s60`
 
 - [x] Public static release committed as `72fd33f` and pushed normally to `origin/main` on the owner's instruction ("да давай это тоже запомним в браузере. и делаем публичное демо"). **Together with a deliberate, narrow change of the workflow rule** (the owner's decision of the same day): `site/vendor/lv.bundle.js` joins the allowlist (15 files), and `localStorage` is now allowed in THREE files (planner bundle, workday store, LV bundle). The new file may use only the key prefix `intrend-mc-demo:lv:v1:` (its stored key is `intrend-mc-demo:lv:v1:7001`) and must contain the warning "Bitte nur erfundene Daten eingeben". The workflow commit is `284638e`.
