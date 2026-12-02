@@ -488,3 +488,13 @@ Erwartet: genau fünf statische Dateien unter `site/`, keine Symlinks und gülti
 - [x] Tests: SPFx 540/540, typecheck, Planer 50/50, Stundenzettel 15/15, store 21/21, ui-tests 56/56, Integration 75/75 (privat) und 76/76 (öffentliches Paket). Headless-Chrome-Smoke auf der öffentlichen Adresse bestanden.
 - [x] Nur CSS im Planer-Bundle (engere Abstände in `.pl-period`); ein erster Lauf scheiterte am Test „kein Seitenüberlauf“ (erzwungenes `nowrap` neben der Seitenleiste), danach auf natürlichen Umbruch umgestellt.
 - [ ] Nicht geprüft: die Leiste wurde nicht auf der Live-Adresse angesehen; echter Bildschirm mit 1224 px im Hauptprogramm nur indirekt (Vorschauseite), Safari, Touch-Gerät.
+
+## 2026-12-02 – Public demo s81: Gesamtansicht, Bereiche mit der Maus veränderbar
+
+veröffentlicht auf ausdrückliche Anweisung des Nutzers ("давай опубликуем")
+
+- [x] Demo-Commit `3da0e3b`, Integrations-Token-Commit `c2eed99`, Release-Token `2026-12-02-s81`, GitHub-Pages-Lauf `46799925598` erfolgreich, SHA-256 aller 15 Dateien stimmt; Prüfschritt des Workflows lokal bestanden.
+- [x] Tests: SPFx 540/540, typecheck, Planer 50/50, Stundenzettel 15/15, store 21/21, ui-tests 56/56, Integration 76/76 (privat) und 77/77 (öffentliches Paket). Headless-Chrome-Smoke auf der öffentlichen Adresse bestanden.
+- [x] Geänderte Dateien: `app.js`, `styles.css`, `index.html` (nur Token). Zwei Griffe (Breite der Spalte Baustelle, Höhe zwischen Leistungsbestand und Planer), Maus, Pfeiltasten (16 px), Doppelklick setzt zurück; der Planer wird nie höher als sein Inhalt (kein leerer Streifen darunter).
+- [ ] Nicht geprüft: die Griffe auf der Live-Adresse, Safari, Touch (die Gesamtansicht gibt es nur ab 1280 px mit Maus).
+
