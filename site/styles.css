@@ -206,15 +206,29 @@ body[data-layout="overview"] .rail .nav-item{justify-content:center;gap:0;paddin
 
 body[data-layout="overview"] :is(.rail-foot,.topbar){display:none}
 body[data-layout="overview"] .workspace{display:flex;flex-direction:column;height:100dvh;min-height:0}
-body[data-layout="overview"] main{flex:1;min-height:0;display:grid;gap:8px;padding:8px;grid-template-columns:230px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) max-content;grid-template-areas:"bar bar" "tage lv" "tage plan"}
-body[data-layout="overview"] main>:not(.view){display:none}
+body[data-layout="overview"] main{position:relative;flex:1;min-height:0;display:grid;gap:8px;padding:8px;grid-template-columns:var(--pult-col,230px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) var(--pult-plan-h,max-content);grid-template-areas:"bar bar" "tage lv" "tage plan"}
+body[data-layout="overview"] main>:not(.view,.pult-griff){display:none}
 body[data-layout="overview"] #overview-view{grid-area:bar}
 body[data-layout="overview"] #pult-baustelle-view{grid-area:tage}
 body[data-layout="overview"] #lv-view{grid-area:lv}
-body[data-layout="overview"] #planner-view{grid-area:plan;max-height:40dvh}
+body[data-layout="overview"] #planner-view{grid-area:plan;max-height:var(--pult-plan-h,40dvh)}
+/* Drag handles between the areas (set up in app.js, only while the Gesamtansicht is open). */
+.pult-griff{display:none}
+body[data-layout="overview"] .pult-griff{display:block;position:absolute;z-index:9;border-radius:4px;touch-action:none}
+.pult-griff[data-griff="spalte"]{width:8px;cursor:col-resize}
+.pult-griff[data-griff="zeile"]{height:8px;cursor:row-resize}
+.pult-griff::after{content:"";position:absolute;inset:0;border-radius:4px;background:var(--line);opacity:0;transition:opacity .12s}
+.pult-griff[data-griff="spalte"]::after{inset:0 3px}
+.pult-griff[data-griff="zeile"]::after{inset:3px 0}
+.pult-griff:hover::after,.pult-griff:focus-visible::after,.pult-griff.zieht::after{opacity:1}
+.pult-griff:focus-visible{outline:2px solid var(--focus,currentColor);outline-offset:1px}
+body.pult-zieht{user-select:none}
 /* „Planer groß“: the Leistungsbestand takes at most its content, the planner gets the rest over the whole width. */
-body[data-layout="overview"][data-pult="planer"] main{grid-template-rows:auto minmax(0,max-content) minmax(max(330px,38dvh),1fr);grid-template-areas:"bar bar" "tage lv" "plan plan"}
-body[data-layout="overview"][data-pult="planer"] #planner-view{max-height:none}
+body[data-layout="overview"][data-pult="planer"] main{grid-template-rows:auto minmax(160px,1fr) minmax(0,max-content);grid-template-areas:"bar bar" "tage lv" "plan plan"}
+body[data-layout="overview"][data-pult="planer"] #planner-view{max-height:calc(100dvh - 250px)}
+/* after a drag the Leistungsbestand has the chosen height and the planner takes the rest */
+body[data-layout="overview"][data-pult="planer"] main.pult-fest{grid-template-rows:auto minmax(0,var(--pult-lv-h)) minmax(0,1fr)}
+body[data-layout="overview"][data-pult="planer"] main.pult-fest #planner-view{max-height:none}
 body[data-layout="overview"] :is(#pult-baustelle-view,#lv-view,#planner-view){min-height:0;min-width:0;overflow:auto;margin:0;background:var(--panel);border:1px solid var(--card-line);border-radius:var(--r-card);position:relative}
 body[data-layout="overview"] :is(#lv-view,#planner-view) :is(.page-head,.case-pick,.dashboard-foot){display:none}
 body[data-layout="overview"] .pult-area-head{display:flex;align-items:center;justify-content:space-between;gap:8px;height:30px;padding:0 4px 0 8px;position:sticky;top:0;left:0;z-index:8;background:var(--band);border-bottom:1px solid var(--line)}

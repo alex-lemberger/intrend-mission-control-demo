@@ -126,7 +126,7 @@ function switchView(view, { confirmed = false } = {}) {
   if(view==='timesheet') TimesheetView.render();
   if(view==='planner' || view==='overview') renderPlanner();
   if(view==='lv' || view==='overview') renderLv();
-  if (view === 'overview') renderPult(); else pultVerlassen();
+  if (view === 'overview') { renderPult(); requestAnimationFrame(platziereGriffe); } else pultVerlassen();
   renderDraftNotices();
   renderEditorTitle();
   const route =view === 'ac01' ? '#ac01' : window.location.href.split('#')[0];
@@ -320,8 +320,87 @@ function teile(teilung) {
   document.body.dataset.pult = teilung;
   document.querySelectorAll('[data-teilung]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.teilung === teilung)));
   plannerApi?.setKompakt(true, { objektPraefix: PULT.praefix, ressourcen: teilung === 'planer' });
+  griffeZuruecksetzen(false);
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-teilung]'); if (b && state.view === 'overview') teile(b.dataset.teilung); });
+/* Drag handles of the Gesamtansicht: the width of the Baustelle column and the height split between Leistungsbestand and Planer.
+   Mouse, arrow keys (16 px) and double click to reset. Sizes are CSS variables on <main>; kept until reload, never stored. */
+const GRIFF_GAP = 8;
+const griffe = {};
+function griffeZuruecksetzen(auchSpalte = true) {
+  const m = $('#main');
+  for (const v of ['--pult-plan-h', '--pult-lv-h', ...(auchSpalte ? ['--pult-col'] : [])]) m.style.removeProperty(v);
+  m.classList.remove('pult-fest');
+  platziereGriffe();
+}
+function griffGeometrie() {
+  const m = $('#main'), r = m.getBoundingClientRect(), box = id => $(id).getBoundingClientRect();
+  return { m, r, tage: box('#pult-baustelle-view'), lv: box('#lv-view'), plan: box('#planner-view'), planer: document.body.dataset.pult === 'planer' };
+}
+function platziereGriffe() {
+  if (state.view !== 'overview' || !griffe.spalte) return;
+  const { r, tage, lv, plan } = griffGeometrie();
+  Object.assign(griffe.spalte.style, { left: `${tage.right - r.left + GRIFF_GAP / 2 - 4}px`, top: `${tage.top - r.top}px`, height: `${tage.height}px` });
+  const links = Math.min(lv.left, plan.left), rechts = Math.max(lv.right, plan.right);
+  Object.assign(griffe.zeile.style, { left: `${links - r.left}px`, width: `${rechts - links}px`, top: `${(lv.bottom + plan.top) / 2 - r.top - 4}px` });
+}
+/** Applies a wanted size in px for the handle (clamped) and returns nothing; the grid does the rest. */
+function griffSetze(art, wert) {
+  const { m, r, tage, lv, planer } = griffGeometrie();
+  if (art === 'spalte') {
+    m.style.setProperty('--pult-col', `${Math.round(Math.max(160, Math.min(wert, r.width - 16 - GRIFF_GAP - 420)))}px`);
+  } else if (planer) {
+    // The planner never gets more room than its content needs (no empty band below it) and keeps at least 200 px (or its content).
+    const natur = Math.round($('#planner-host').getBoundingClientRect().height) + 2, oben = lv.top - r.top;
+    const frei = r.height - 8 - oben - GRIFF_GAP;                         // room for Leistungsbestand + planner together
+    const klein = Math.max(80, frei - natur), gross = frei - Math.min(200, natur);
+    m.classList.add('pult-fest');
+    m.style.setProperty('--pult-lv-h', `${Math.round(Math.max(klein, Math.min(wert, gross)))}px`);
+  } else {
+    const natur = Math.round($('#planner-host').getBoundingClientRect().height) + 2;   // no empty band below the planner
+    m.style.setProperty('--pult-plan-h', `${Math.round(Math.max(Math.min(120, natur), Math.min(wert, natur, r.height - 8 - 60 - 2 * GRIFF_GAP - 120)))}px`);
+  }
+  platziereGriffe();
+}
+function griffAktuell(art) {
+  const g = griffGeometrie();
+  return art === 'spalte' ? g.tage.width : g.planer ? g.lv.height : g.plan.height;
+}
+function initGriffe() {
+  const m = $('#main');
+  const defs = [['spalte', 'vertical', 'Breite der Spalte Baustelle ändern'], ['zeile', 'horizontal', 'Höhe zwischen Leistungsbestand und Planer ändern']];
+  for (const [art, ausr, name] of defs) {
+    const h = document.createElement('div');
+    h.className = 'pult-griff'; h.dataset.griff = art; h.tabIndex = 0;
+    h.setAttribute('role', 'separator'); h.setAttribute('aria-orientation', ausr); h.setAttribute('aria-label', name);
+    h.title = `${name.replace(' ändern', '')}: ziehen, Pfeiltasten oder Doppelklick zum Zurücksetzen`;
+    griffe[art] = h; m.appendChild(h);
+    h.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      e.preventDefault(); h.setPointerCapture(e.pointerId); h.classList.add('zieht'); document.body.classList.add('pult-zieht');
+      const g = griffGeometrie(), start = art === 'spalte' ? e.clientX : e.clientY, ist = griffAktuell(art);
+      const bewege = ev => {
+        const d = (art === 'spalte' ? ev.clientX : ev.clientY) - start;
+        // Planer in the lower row grows when the handle moves up; every other size grows when it moves right/down.
+        griffSetze(art, art === 'zeile' && !g.planer ? ist - d : ist + d);
+      };
+      const ende = () => { h.classList.remove('zieht'); document.body.classList.remove('pult-zieht'); h.removeEventListener('pointermove', bewege); h.removeEventListener('pointerup', ende); h.removeEventListener('pointercancel', ende); };
+      h.addEventListener('pointermove', bewege); h.addEventListener('pointerup', ende); h.addEventListener('pointercancel', ende);
+    });
+    h.addEventListener('keydown', e => {
+      const pfeil = art === 'spalte' ? { ArrowLeft: -16, ArrowRight: 16 } : { ArrowUp: -16, ArrowDown: 16 };
+      if (e.key in pfeil) {
+        e.preventDefault();
+        const d = pfeil[e.key];
+        griffSetze(art, art === 'zeile' && !griffGeometrie().planer ? griffAktuell(art) - d : griffAktuell(art) + d);
+      } else if (e.key === 'Enter' || e.key === 'Home') { e.preventDefault(); griffeZuruecksetzen(art === 'spalte'); }
+    });
+    h.addEventListener('dblclick', () => art === 'spalte' ? ($('#main').style.removeProperty('--pult-col'), platziereGriffe()) : (['--pult-plan-h', '--pult-lv-h'].forEach(v => $('#main').style.removeProperty(v)), $('#main').classList.remove('pult-fest'), platziereGriffe()));
+  }
+  new ResizeObserver(() => platziereGriffe()).observe(m);
+  window.addEventListener('resize', platziereGriffe);
+}
+initGriffe();
 const mehr = (n, eins, viele) => `${n} ${n === 1 ? eins : viele}`;
 const kurzDatum = iso => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
 const SIGNAL = {
