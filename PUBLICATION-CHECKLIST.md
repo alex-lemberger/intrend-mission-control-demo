@@ -515,3 +515,12 @@ veröffentlicht auf ausdrückliche Anweisung des Nutzers ("да комиттим
 - [x] Tests: SPFx 553/553, typecheck, Planer 50/50, Stundenzettel 15/15, store 30/30, ui-tests 56/56, Integration 88/88 (privat) und 89/89 (öffentliches Paket). Headless-Chrome-Smoke auf der öffentlichen Adresse bestanden.
 - [x] Geänderte Dateien: `ac01.js`, `index.html`, `vendor/ac01-core.bundle.js` (neutral gebaut), `workday-store.js`.
 - [ ] Nicht geprüft: die neuen Meldungen auf der Live-Adresse, ihr Aussehen (nicht angesehen), Safari, echtes Telefon, Screenreader.
+
+## 2026-12-03 – Public demo s84: Name der Kolonne auch an kurzen Zuordnungen
+
+veröffentlicht auf ausdrückliche Anweisung des Nutzers ("да давай комит и публикуем")
+
+- [x] Demo-Commit `05394fd`, Integrations-Commits `690da6a` und Token `5b4fac1`, spfx `58a9866`, Release-Token `2026-12-03-s84`, GitHub-Pages-Lauf `47094168801` erfolgreich, SHA-256 aller 15 Dateien stimmt; Prüfschritt des Workflows lokal bestanden.
+- [x] Tests: SPFx 553/553, typecheck, Planer 51/51, Stundenzettel 15/15, store 30/30, ui-tests 56/56, Integration 88/88 (privat) und 89/89 (öffentliches Paket). Headless-Chrome-Smoke auf der öffentlichen Adresse bestanden.
+- [x] Geänderte Dateien: `index.html` (nur Token), `vendor/planner.bundle.js` (neutral gebaut). Bis 5 Wochen voller Name, bei Bedarf neben dem Balken.
+- [ ] Nicht geprüft: die Namen auf der Live-Adresse, „Planer groß“ mit Auge, Größenänderung während des Ziehens, Touch, Safari, Screenreader.
