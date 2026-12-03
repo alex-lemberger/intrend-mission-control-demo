@@ -498,3 +498,11 @@ veröffentlicht auf ausdrückliche Anweisung des Nutzers ("давай опубл
 - [x] Geänderte Dateien: `app.js`, `styles.css`, `index.html` (nur Token). Zwei Griffe (Breite der Spalte Baustelle, Höhe zwischen Leistungsbestand und Planer), Maus, Pfeiltasten (16 px), Doppelklick setzt zurück; der Planer wird nie höher als sein Inhalt (kein leerer Streifen darunter).
 - [ ] Nicht geprüft: die Griffe auf der Live-Adresse, Safari, Touch (die Gesamtansicht gibt es nur ab 1280 px mit Maus).
 
+## 2026-12-03 – Public demo s82: Speichern eines Baustellentags überschreibt nichts mehr stillschweigend
+
+veröffentlicht auf ausdrückliche Anweisung des Nutzers ("запушь коммиты и можно опубликовать")
+
+- [x] Demo-Commit `288a16a`, Integrations-Token-Commit `890b0d4`, spfx `7d2f4a0`, Release-Token `2026-12-03-s82`, GitHub-Pages-Lauf `47013804418` erfolgreich, SHA-256 aller 15 Dateien stimmt; Prüfschritt des Workflows lokal bestanden.
+- [x] Tests: SPFx 550/550, typecheck, Planer 50/50, Stundenzettel 15/15, store 30/30, ui-tests 56/56, Integration 84/84 (privat) und 85/85 (öffentliches Paket). Headless-Chrome-Smoke auf der öffentlichen Adresse bestanden.
+- [x] Geänderte Dateien: `ac01.js`, `app.js`, `index.html` (nur Token), `vendor/ac01-core.bundle.js` (neutral gebaut), `workday-store.js`. Konflikt- und Fehlermeldung beim Speichern; Ersetzen nur durch einen bewussten zweiten Klick.
+- [ ] Nicht geprüft: der neue Ablauf auf der Live-Adresse (nur lokal, headless, zwei Tabs), Safari, echtes Telefon, Screenreader.
