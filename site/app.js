@@ -200,7 +200,7 @@ function renderPlanner() {
 const planDialog = $('#plan-dialog');
 let planTag = null;
 async function uebernimmTag(tag, { verwerfen = false } = {}) {
-  const gespeichert = await WorkdayStore.store.load({ projectId: PULT.projectId, date: tag.date });
+  const gespeichert = await WorkdayStore.store.loadForEdit({ projectId: PULT.projectId, date: tag.date });
   const schritt = AC01Core.planUebernahme({ draftDirty: editorDirty(), hasSaved: Boolean(gespeichert), discardConfirmed: verwerfen });
   if (schritt.ask) {
     planTag = tag;                                             // the question says what will really happen: a saved day is only opened
@@ -210,7 +210,7 @@ async function uebernimmTag(tag, { verwerfen = false } = {}) {
     return;
   }
   if (schritt.action === 'open-saved') {
-    AC01Workday.open(gespeichert);
+    AC01Workday.open(gespeichert.report, { version: gespeichert.version });
     AC01Workday.notice('Für diesen Tag gibt es schon einen gespeicherten Stand. Er wurde geöffnet; aus dem Planer wurde nichts übernommen.');
   } else {
     const { report, prefill } = AC01Core.tagBericht(tag, PULT.projectId);
@@ -589,7 +589,8 @@ async function copyTargetDate(projectId){
   return AC01Core.nextFreeDate(taken, today);
 }
 async function openWorkday(key, force=false, copy=false){
-  const report = await WorkdayStore.store.load(key); if(!report) return;
+  const stored = await WorkdayStore.store.loadForEdit(key); if(!stored) return;
+  const report = stored.report;
   const notice=$('#open-notice');
   const label = `${project(key.projectId).name} · ${dateText(key.date)}`;
   if(!force && AC01Workday.isDirty()){
@@ -600,7 +601,7 @@ async function openWorkday(key, force=false, copy=false){
   }
   notice.hidden=true;
   if(copy) AC01Workday.openCopy(report, await copyTargetDate(key.projectId), label);
-  else AC01Workday.open(report);
+  else AC01Workday.open(report, { version: stored.version });
   switchView('ac01');
 }
 document.addEventListener('click', e => {

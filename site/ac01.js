@@ -51,6 +51,10 @@
   // Shared working-day store (workday-store.js): the only place a saved day lives. AC-01 keeps just the day being edited.
   const { toDayReport, store: workdays } = root.WorkdayStore;
   let editingKey = null;          // key of the saved day currently open, or null for a new day
+  let baseVersion = null;         // store version of the opened or last saved day; null = the day is not stored yet
+  let replaceVersion = null;      // version that was read when the replace question was shown
+  let saving = false;             // a save is running: no second one
+  let draftGeneration = 0;        // raised when another day is put into the editor
   let savedSnapshot = '';         // serialized business data at the last load/save; compared to detect unsaved changes
   let replacePending = false;     // first Save click on a key that already holds another saved day: needs a second, explicit click
   let newDayPending = false;      // first "Neuer leerer Tag" click with unsaved changes: needs a second click
@@ -320,6 +324,7 @@
   function renderOverview() {
     $('#ac01-save-bottom').innerHTML = replacePending ? 'Ja, vorhandenen Tag ersetzen' : '<i class="ic-wrap" data-icon="save"></i>Tag speichern → Mission Control';
     $('#ac01-save-bottom').classList.toggle('is-replace', replacePending);
+    $('#ac01-save-bottom').disabled = saving;
     const summary = summarize(current());
     const window_ = summary.earliest === null && summary.latest === null ? '–' : `${summary.earliest === null ? '?' : fromMinutes(summary.earliest)}–${summary.latest === null ? '?' : fromMinutes(summary.latest)}`;
     const reasons = Object.entries(summary.reasonCounts).map(([reason, count]) => `${reasonLabel(reason)} ${count}`).join(' · ');
@@ -334,6 +339,7 @@
       + stat('Ereignisse', String(summary.eventCount), reasons || 'ohne Zeit')
       + `<button type="button" class="ac01-stat ac01-stat-open${alarm ? ' has-open' : ''}" data-review data-jump="#ac01-draft-title"><small>Noch zu klären</small><strong>${empty ? '–' : open}</strong><span>${clarifySub}</span></button>`
       + `<button type="button" class="ac01-stat ac01-save${replacePending ? ' is-replace' : ''}" data-action="save-day"><small>${replacePending ? 'Vorhandenen Tag ersetzen' : 'Tag speichern'}</small><strong>${replacePending ? 'Ja, ersetzen' : '<i class="ic-wrap" data-icon="save"></i>Speichern'}</strong><span>${replacePending ? 'zweiter Klick nötig' : '→ Mission Control'}</span></button>`;
+    overviewEl.querySelector('[data-action="save-day"]').disabled = saving;
     stepData = { summary, empty, alarm, open };
     renderSteps();
   }
@@ -855,35 +861,89 @@
     document.dispatchEvent(new CustomEvent('ac01-dirtychange'));   // app.js: nav marker and notices on Mission Control / Stundenzettel
   }
 
+  // A message of the save itself: a status refresh that is still loading must not overwrite it.
+  function warnStatus(text) { statusToken += 1; statusEl.textContent = text; statusEl.classList.add('is-warning'); }
+  const SAVE_CONFLICT = 'Dieser Tag wurde inzwischen anderweitig gespeichert (oder gelöscht). Nichts von diesem Speichern ist sichtbar. Ihre Eingaben bleiben hier. Erst ein zweiter Klick auf „Ja, ersetzen“ überschreibt den Stand.';
+  const SAVE_FAILED = 'Nicht sicher gespeichert. Eingaben bleiben hier; bitte erneut speichern.';
+  function setSaving(value) {
+    saving = value;
+    [$('#ac01-save-bottom'), overviewEl.querySelector('[data-action="save-day"]')].forEach(button => { button.disabled = value; });
+  }
+
+  // The replace question needs a deliberate answer: the second click of a double click must not confirm it.
+  const CONFIRM_PAUSE_MS = 600;
+  let replaceAskedAt = 0;
+  // The status line is at the top of the editor; the save buttons can be far below it.
+  // Only after the pause: scrolling at once would put some other control under the second click of a double click.
+  function revealStatus() {
+    setTimeout(() => {
+      if (!statusEl.classList.contains('is-warning')) return;          // answered or edited meanwhile
+      const box = statusEl.getBoundingClientRect();
+      if (box.width && (box.top < 0 || box.bottom > window.innerHeight)) statusEl.scrollIntoView({ block: 'center' });
+    }, CONFIRM_PAUSE_MS);
+  }
+
   async function saveDay() {
+    if (saving || (replacePending && performance.now() - replaceAskedAt < CONFIRM_PAUSE_MS)) return;
     const key = { projectId: $('#ac01-project').value, date: $('#ac01-date').value };
-    const warn = text => { statusEl.textContent = text; statusEl.classList.add('is-warning'); };
     // The rules of saving live in the core (saveCheck); a stored day is only looked up once the day itself can be saved.
     const check = exists => core.saveCheck({ key, day: { employees, events, extras }, exists, editingKey, replaceConfirmed: replacePending });
     const early = check(false);
-    if (early === 'missing-key') { warn('Bitte Bauprojekt und Datum wählen, bevor der Tag gespeichert wird.'); return; }
-    if (early === 'empty') { warn('Noch nichts erfasst: Es gibt nichts zu speichern.'); return; }
-    const report = dayReport();
-    const existing = await workdays.load(key);
-    if (check(Boolean(existing)) === 'confirm-replace') {
-      replacePending = true;                              // set after the render that precedes this click, reset by the next edit
+    if (early === 'missing-key') { warnStatus('Bitte Bauprojekt und Datum wählen, bevor der Tag gespeichert wird.'); return; }
+    if (early === 'empty') { warnStatus('Noch nichts erfasst: Es gibt nichts zu speichern.'); return; }
+    const report = dayReport(), sent = JSON.stringify(report), generation = draftGeneration;
+    // What this save is based on: the version shown with the question, else the version of the day being edited, else "new".
+    const basedOn = replacePending ? replaceVersion : core.sameDayKey(editingKey, key) ? baseVersion : null;
+    let existing, version;
+    setSaving(true);
+    try {
+      existing = await workdays.loadForEdit(key);
+      if (check(Boolean(existing)) === 'confirm-replace') {
+        setSaving(false);
+        replaceVersion = existing.version;
+        replacePending = true;                            // set after the render that precedes this click, reset by the next edit
+        replaceAskedAt = performance.now();
+        renderOverview();
+        renderSaveStatus();
+        revealStatus();
+        return;
+      }
+      version = await workdays.save(report, basedOn);
+    } catch (error) {
+      let message = SAVE_FAILED;
+      if (error.name === 'SaveConflictError' && generation === draftGeneration) {
+        try {
+          const stored = await workdays.loadForEdit(key);
+          replaceVersion = stored ? stored.version : null;
+          replacePending = true;
+          replaceAskedAt = performance.now();
+          message = SAVE_CONFLICT;
+        } catch { /* the stored state cannot be read either: report it as not saved */ }
+      }
+      saving = false;
       renderOverview();
-      renderSaveStatus();
+      if (generation === draftGeneration) { warnStatus(message); revealStatus(); }
       return;
     }
-    await workdays.save(report);
+    setSaving(false);
+    // Another day was put into the editor meanwhile: leave it alone, only Mission Control shows the saved one.
+    if (generation !== draftGeneration) { renderDashboard(); return; }
     reviewRequested = false;
     editingKey = key;
-    savedSnapshot = snapshot();
+    baseVersion = version;
+    savedSnapshot = sent;
     replacePending = false;
     setHerkunft('');                                    // „please check and then save“ is done
-    const summary = summarize(current());
-    if (typeof showSavedWorkday === 'function') showSavedWorkday(report, summary, Boolean(existing));
+    renderOverview();
+    // Input typed while saving is not stored yet: stay in the editor, it counts as unsaved.
+    if (!isDirty() && typeof showSavedWorkday === 'function') showSavedWorkday(report, summarize(report), Boolean(existing));
     renderSaveStatus();
   }
 
   // Opens a saved day for editing. Business data comes back exactly as saved; UI-only row state starts fresh.
-  function openDay(report, { copyOf = '', plan = null } = {}) {
+  function openDay(report, { copyOf = '', plan = null, version = null } = {}) {
+    draftGeneration += 1;
+    baseVersion = copyOf || plan ? null : version;
     const copy = structuredClone(report);
     employees = copy.employees.length ? copy.employees.map(employee => ({ ...employee, collapsed: copy.employees.length > 1, selected: false, prefill: plan?.prefillIds.includes(employee.id) ? 'aus dem Planer' : '' })) : [newEmployee()];
     events = copy.events;
@@ -922,6 +982,8 @@
       statusEl.classList.add('is-warning');
       return;
     }
+    draftGeneration += 1;
+    baseVersion = null;
     employees = [newEmployee()];
     events = [];
     Object.keys(extras).forEach(key => { extras[key] = ''; });
@@ -940,7 +1002,11 @@
     renderSaveStatus();
   }
   $('#ac01-new-day').addEventListener('click', newDay);
-  $('#ac01-view').addEventListener('click', event => { if (event.target.closest('[data-action="save-day"]')) saveDay(); });
+  $('#ac01-view').addEventListener('click', event => {
+    if (!event.target.closest('[data-action="save-day"]') || (replacePending && event.detail > 1)) return;
+    saveDay();
+  });
+  $('#ac01-view').addEventListener('keydown', event => { if (event.repeat && event.key === 'Enter' && event.target.closest('[data-action="save-day"]')) event.preventDefault(); });
   // "＋ Baustellentag erfassen" outside the navigation: a saved day with no unsaved changes becomes a new empty day.
   // Unsaved input, or a new day already open, is left alone (the caller only switches the view).
   root.AC01Workday = { open: openDay, openCopy, openPlan, notice: text => setHerkunft(text), isDirty, startNew: () => { if (editingKey && !isDirty()) newDay(); }, draftKey: () => ({ projectId: $('#ac01-project').value, date: $('#ac01-date').value }), currentKey: () => (editingKey ? { ...editingKey } : null) };

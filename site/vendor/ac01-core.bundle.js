@@ -1,4 +1,4 @@
-/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:f6a24fac34bf1b1e, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/state/projekt-pult.js, src/planner/day-plan.js, src/state/day-edit.js, src/state/day-overview.js, src/timesheet/source.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/behinderung/wording.js, src/planner/plan.js, src/lv/leistungsstand.js, src/lv/nachtrag.js, src/state/day-report.js.
+/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:d2a1b223a0301a4c, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/state/projekt-pult.js, src/planner/day-plan.js, src/state/day-edit.js, src/state/day-overview.js, src/timesheet/source.js, src/repository/day-report-repository.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/behinderung/wording.js, src/planner/plan.js, src/lv/leistungsstand.js, src/lv/nachtrag.js, src/state/day-report.js.
  * Rebuild: node mission-control-spfx/scripts/build-classic-bundle.mjs --entry ac01-core <this file>
  * Synthetic prototype. Templates, hours and checks are drafts, not approved rules. */
 (function () {
@@ -21,7 +21,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.planUebernahme = exports.tagBericht = exports.vorgaengeZuPositionen = exports.pultTag = exports.positionenZuTag = exports.positionZuLvRef = exports.pultSignale = exports.projektPult = exports.isStoredDayReport = exports.isIsoDate = exports.breadcrumbTrail = exports.nextFreeDate = exports.copyDayReport = exports.createDemoData = exports.createAC01Demo = void 0;
+exports.SaveConflictError = exports.planUebernahme = exports.tagBericht = exports.vorgaengeZuPositionen = exports.pultTag = exports.positionenZuTag = exports.positionZuLvRef = exports.pultSignale = exports.projektPult = exports.isStoredDayReport = exports.isIsoDate = exports.breadcrumbTrail = exports.nextFreeDate = exports.copyDayReport = exports.createDemoData = exports.createAC01Demo = void 0;
 __exportStar(require("../core/index.js"), exports);
 var ac01_demo_api_ts_1 = require("./ac01-demo-api.js");
 Object.defineProperty(exports, "createAC01Demo", { enumerable: true, get: function () { return ac01_demo_api_ts_1.createAC01Demo; } });
@@ -49,6 +49,8 @@ Object.defineProperty(exports, "planUebernahme", { enumerable: true, get: functi
 __exportStar(require("../state/day-edit.js"), exports);
 __exportStar(require("../state/day-overview.js"), exports);
 __exportStar(require("../timesheet/source.js"), exports);
+var day_report_repository_ts_1 = require("../repository/day-report-repository.js");
+Object.defineProperty(exports, "SaveConflictError", { enumerable: true, get: function () { return day_report_repository_ts_1.SaveConflictError; } });
 
 },
 "src/core/index.js": function (require, exports, module) {
@@ -586,6 +588,16 @@ function createSequence() {
         return numbers.get(date);
     };
 }
+
+},
+"src/repository/day-report-repository.js": function (require, exports, module) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.SaveConflictError = void 0;
+class SaveConflictError extends Error {
+    constructor(message) { super(message); this.name = 'SaveConflictError'; }
+}
+exports.SaveConflictError = SaveConflictError;
 
 },
 "src/core/types.js": function (require, exports, module) {
@@ -1801,5 +1813,5 @@ function applyPrefill(report, view, entries, source) {
     defs[id]((spec) => load(resolve(id, spec)), module.exports, module);
     return module.exports;
   }
-  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:f6a24fac34bf1b1e" }));
+  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:d2a1b223a0301a4c" }));
 })();

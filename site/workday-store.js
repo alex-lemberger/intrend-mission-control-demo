@@ -4,7 +4,9 @@
  * It mirrors the contract of the TypeScript core (output/mission-control-spfx/src/repository/day-report-repository.ts):
  *   - a DayReport is { projectId, date, employees: EmployeeData[], events: EventRow[], extras } and holds business data only;
  *     UI-only row state (collapsed, selected, prefill) is never stored (see src/state/day-report.ts, splitEmployees);
- *   - the key is project + date; save() replaces the whole report stored for that key; load() returns null when unknown;
+ *   - the key is project + date; save(report, basedOn) replaces the whole report stored for that key, but only if the stored
+ *     day is still the one basedOn names (null = no such day yet), otherwise AC01Core.SaveConflictError; it returns the new version.
+ *     loadForEdit() gives the report with its version (here: its content as text); load() returns null when unknown;
  *   - callers and the store never share mutable state: save() and load() copy.
  * list() is an addition the contract deliberately leaves undefined; Mission Control needs it to show the saved days.
  * Not a domain model, a storage schema or an approved business rule.
@@ -14,7 +16,7 @@
  *   createStoredWorkdayStore()  keeps the days in this browser's localStorage on this device (nothing is sent anywhere),
  *                               key 'intrend-mc-demo:workdays:v1'; without usable storage it silently stays in memory and
  *                               isPersistent() says so. Local convenience for the private prototype with synthetic data:
- *                               NOT a database, no sharing between devices or users, no backup, no conflict handling.
+ *                               NOT a database, no sharing between devices or users, no backup, no merging.
  *                               Also used by the public demo (owner's decision of 2026-11-21): the public workflow allows browser
  *                               storage only in this file and in the planner bundle, only under this demo's own key (see
  *                               STORAGE_KEY below),
@@ -37,6 +39,12 @@
     });
   }
 
+  const versionOf = report => (report ? JSON.stringify(report) : null);
+  // A save is only allowed on the version it is based on. The error class comes from the core, which loads first.
+  function checkVersion(stored, basedOn, key) {
+    if (versionOf(stored) !== basedOn) throw new root.AC01Core.SaveConflictError(`${key} is not the version this save is based on`);
+  }
+
   function createWorkdayStore() {
     const reports = new Map();
     return {
@@ -44,8 +52,14 @@
         const stored = reports.get(keyOf(key));
         return stored ? structuredClone(stored) : null;
       },
-      async save(report) {
+      async loadForEdit(key) {
+        const stored = reports.get(keyOf(key));
+        return stored ? { report: structuredClone(stored), version: versionOf(stored) } : null;
+      },
+      async save(report, basedOn) {
+        checkVersion(reports.get(keyOf(report)), basedOn, keyOf(report));
         reports.set(keyOf(report), structuredClone(report));
+        return versionOf(report);
       },
       // Newest date first; equal dates keep the order in which their project was first saved.
       async list() {
@@ -78,22 +92,30 @@
       } catch (error) { return error instanceof SyntaxError ? [] : null; }
     };
     const writeDays = days => { const s = storage(); if (!s) return false; try { s.setItem(STORAGE_KEY, JSON.stringify({ version: 1, days })); return true; } catch { return false; } };
-    const toMemory = async days => { for (const day of days || []) await memory.save(day); inMemory = true; };
+    const toMemory = async days => { for (const day of days || []) await memory.save(day, versionOf(await memory.load(day))); inMemory = true; };
     // Same order rules as the in-memory Map: a replaced day keeps its place, a new day goes last.
     const withReport = (days, report) => { const at = days.findIndex(day => keyOf(day) === keyOf(report)); const copy = days.slice(); if (at >= 0) copy[at] = report; else copy.push(report); return copy; };
+    const load = async key => {
+      if (!inMemory) { const days = readDays(); if (days) { const hit = days.find(day => keyOf(day) === keyOf(key)); return hit ? structuredClone(hit) : null; } await toMemory(null); }
+      return memory.load(key);
+    };
     return {
-      async load(key) {
-        if (!inMemory) { const days = readDays(); if (days) { const hit = days.find(day => keyOf(day) === keyOf(key)); return hit ? structuredClone(hit) : null; } await toMemory(null); }
-        return memory.load(key);
+      load,
+      async loadForEdit(key) {
+        const report = await load(key);
+        return report ? { report, version: versionOf(report) } : null;
       },
-      async save(report) {
+      async save(report, basedOn) {
         const copy = structuredClone(report);
         if (!inMemory) {
           const days = readDays();
-          if (days && writeDays(withReport(days, copy))) return;
+          if (days) {                                        // compare and write with no await in between (another tab shares the storage)
+            checkVersion(days.find(day => keyOf(day) === keyOf(copy)), basedOn, keyOf(copy));
+            if (writeDays(withReport(days, copy))) return versionOf(copy);
+          }
           await toMemory(days);                              // storage unusable or full: keep what was stored, continue in memory
         }
-        await memory.save(copy);
+        return memory.save(copy, basedOn);
       },
       async list() {
         if (!inMemory) { const days = readDays(); if (days) return days.map(day => structuredClone(day)).sort((a, b) => b.date.localeCompare(a.date)); await toMemory(null); }
