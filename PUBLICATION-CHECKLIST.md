@@ -506,3 +506,12 @@ veröffentlicht auf ausdrückliche Anweisung des Nutzers ("запушь комм
 - [x] Tests: SPFx 550/550, typecheck, Planer 50/50, Stundenzettel 15/15, store 30/30, ui-tests 56/56, Integration 84/84 (privat) und 85/85 (öffentliches Paket). Headless-Chrome-Smoke auf der öffentlichen Adresse bestanden.
 - [x] Geänderte Dateien: `ac01.js`, `app.js`, `index.html` (nur Token), `vendor/ac01-core.bundle.js` (neutral gebaut), `workday-store.js`. Konflikt- und Fehlermeldung beim Speichern; Ersetzen nur durch einen bewussten zweiten Klick.
 - [ ] Nicht geprüft: der neue Ablauf auf der Live-Adresse (nur lokal, headless, zwei Tabs), Safari, echtes Telefon, Screenreader.
+
+## 2026-12-03 – Public demo s83: gescheiterte oder verlorene Speichervorgänge werden gemeldet
+
+veröffentlicht auf ausdrückliche Anweisung des Nutzers ("да комиттим и публикуем")
+
+- [x] Demo-Commit `35a0d57`, Integrations-Commits `4d9f19b` und Token `3a42470`, spfx `50e5d77`, Release-Token `2026-12-03-s83`, GitHub-Pages-Lauf `47089662842` erfolgreich, SHA-256 aller 15 Dateien stimmt; Prüfschritt des Workflows lokal bestanden.
+- [x] Tests: SPFx 553/553, typecheck, Planer 50/50, Stundenzettel 15/15, store 30/30, ui-tests 56/56, Integration 88/88 (privat) und 89/89 (öffentliches Paket). Headless-Chrome-Smoke auf der öffentlichen Adresse bestanden.
+- [x] Geänderte Dateien: `ac01.js`, `index.html`, `vendor/ac01-core.bundle.js` (neutral gebaut), `workday-store.js`.
+- [ ] Nicht geprüft: die neuen Meldungen auf der Live-Adresse, ihr Aussehen (nicht angesehen), Safari, echtes Telefon, Screenreader.
