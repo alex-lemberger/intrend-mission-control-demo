@@ -55,6 +55,7 @@
   let replaceVersion = null;      // version that was read when the replace question was shown
   let saving = false;             // a save is running: no second one
   let draftGeneration = 0;        // raised when another day is put into the editor
+  let failedGeneration = -1;      // draft whose last save failed without a known outcome: it may have been written after all
   let savedSnapshot = '';         // serialized business data at the last load/save; compared to detect unsaved changes
   let replacePending = false;     // first Save click on a key that already holds another saved day: needs a second, explicit click
   let newDayPending = false;      // first "Neuer leerer Tag" click with unsaved changes: needs a second click
@@ -322,7 +323,8 @@
   // window are shown; no hours are summed and events carry no time, so nothing can be counted twice.
   const overviewEl = $('#ac01-overview');
   function renderOverview() {
-    $('#ac01-save-bottom').innerHTML = replacePending ? 'Ja, vorhandenen Tag ersetzen' : '<i class="ic-wrap" data-icon="save"></i>Tag speichern → Mission Control';
+    const gone = replacePending && replaceVersion === null;   // the stored day was deleted: confirming saves it anew
+    $('#ac01-save-bottom').innerHTML = gone ? 'Ja, neu speichern' : replacePending ? 'Ja, vorhandenen Tag ersetzen' : '<i class="ic-wrap" data-icon="save"></i>Tag speichern → Mission Control';
     $('#ac01-save-bottom').classList.toggle('is-replace', replacePending);
     $('#ac01-save-bottom').disabled = saving;
     const summary = summarize(current());
@@ -338,7 +340,7 @@
       + stat('Arbeitszeilen', String(summary.assignmentCount))
       + stat('Ereignisse', String(summary.eventCount), reasons || 'ohne Zeit')
       + `<button type="button" class="ac01-stat ac01-stat-open${alarm ? ' has-open' : ''}" data-review data-jump="#ac01-draft-title"><small>Noch zu klären</small><strong>${empty ? '–' : open}</strong><span>${clarifySub}</span></button>`
-      + `<button type="button" class="ac01-stat ac01-save${replacePending ? ' is-replace' : ''}" data-action="save-day"><small>${replacePending ? 'Vorhandenen Tag ersetzen' : 'Tag speichern'}</small><strong>${replacePending ? 'Ja, ersetzen' : '<i class="ic-wrap" data-icon="save"></i>Speichern'}</strong><span>${replacePending ? 'zweiter Klick nötig' : '→ Mission Control'}</span></button>`;
+      + `<button type="button" class="ac01-stat ac01-save${replacePending ? ' is-replace' : ''}" data-action="save-day"><small>${gone ? 'Tag wurde gelöscht' : replacePending ? 'Vorhandenen Tag ersetzen' : 'Tag speichern'}</small><strong>${gone ? 'Ja, neu speichern' : replacePending ? 'Ja, ersetzen' : '<i class="ic-wrap" data-icon="save"></i>Speichern'}</strong><span>${replacePending ? 'zweiter Klick nötig' : '→ Mission Control'}</span></button>`;
     overviewEl.querySelector('[data-action="save-day"]').disabled = saving;
     stepData = { summary, empty, alarm, open };
     renderSteps();
@@ -864,7 +866,16 @@
   // A message of the save itself: a status refresh that is still loading must not overwrite it.
   function warnStatus(text) { statusToken += 1; statusEl.textContent = text; statusEl.classList.add('is-warning'); }
   const SAVE_CONFLICT = 'Dieser Tag wurde inzwischen anderweitig gespeichert (oder gelöscht). Nichts von diesem Speichern ist sichtbar. Ihre Eingaben bleiben hier. Erst ein zweiter Klick auf „Ja, ersetzen“ überschreibt den Stand.';
-  const SAVE_FAILED = 'Nicht sicher gespeichert. Eingaben bleiben hier; bitte erneut speichern.';
+  const SAVE_DELETED = 'Dieser Tag ist nicht mehr gespeichert (gelöscht?). Von diesem Speichern ist nichts sichtbar. Ihre Eingaben bleiben hier. Erst ein zweiter Klick auf „Ja, neu speichern“ legt ihn wieder an.';
+  const OWN_ATTEMPT = ' Das kann auch Ihr vorheriger Speicherversuch gewesen sein.';
+  const SAVE_FAILED = {                                    // by core.saveFailure
+    'unknown': 'Nicht sicher gespeichert. Eingaben bleiben hier; bitte erneut speichern.',
+    'invalid-value': 'Nicht sicher gespeichert: Ein Wert ist zu lang oder ungültig. Eingaben bleiben hier; bitte kürzen oder korrigieren und dann speichern.',
+    'no-access': 'Nicht sicher gespeichert: Keine Berechtigung oder Anmeldung abgelaufen. Eingaben bleiben hier; Speichern gelingt erst, wenn der Zugriff wieder besteht.'
+  };
+  // A save whose day is no longer in the editor must not fail silently. Stays until the next successful save.
+  function setLostSave(text) { const el = $('#ac01-lost-save'); el.hidden = !text; el.textContent = text; }
+  const lostSave = (key, what) => setLostSave(`Achtung: Der vorher eingegebene Tag ${projectNameOf(key.projectId)} · ${dateLabel(key.date)} wurde ${what}. Seine Eingaben sind nicht mehr im Editor; bitte in Mission Control prüfen und bei Bedarf neu erfassen.`);
   function setSaving(value) {
     saving = value;
     [$('#ac01-save-bottom'), overviewEl.querySelector('[data-action="save-day"]')].forEach(button => { button.disabled = value; });
@@ -887,19 +898,21 @@
     if (saving || (replacePending && performance.now() - replaceAskedAt < CONFIRM_PAUSE_MS)) return;
     const key = { projectId: $('#ac01-project').value, date: $('#ac01-date').value };
     // The rules of saving live in the core (saveCheck); a stored day is only looked up once the day itself can be saved.
-    const check = exists => core.saveCheck({ key, day: { employees, events, extras }, exists, editingKey, replaceConfirmed: replacePending });
+    // Taken now: after the lookup below, another day may be in the editor, and the check is still about this one.
+    const day = structuredClone({ employees, events, extras }), edited = editingKey, confirmed = replacePending;
+    const check = exists => core.saveCheck({ key, day, exists, editingKey: edited, replaceConfirmed: confirmed });
     const early = check(false);
     if (early === 'missing-key') { warnStatus('Bitte Bauprojekt und Datum wählen, bevor der Tag gespeichert wird.'); return; }
     if (early === 'empty') { warnStatus('Noch nichts erfasst: Es gibt nichts zu speichern.'); return; }
     const report = dayReport(), sent = JSON.stringify(report), generation = draftGeneration;
-    // What this save is based on: the version shown with the question, else the version of the day being edited, else "new".
-    const basedOn = replacePending ? replaceVersion : core.sameDayKey(editingKey, key) ? baseVersion : null;
+    const basedOn = core.saveBasis({ key, editingKey, baseVersion, replaceVersion, replaceConfirmed: replacePending });
     let existing, version;
     setSaving(true);
     try {
       existing = await workdays.loadForEdit(key);
       if (check(Boolean(existing)) === 'confirm-replace') {
         setSaving(false);
+        if (generation !== draftGeneration) { lostSave(key, 'nicht gespeichert'); renderOverview(); return; }
         replaceVersion = existing.version;
         replacePending = true;                            // set after the render that precedes this click, reset by the next edit
         replaceAskedAt = performance.now();
@@ -910,22 +923,28 @@
       }
       version = await workdays.save(report, basedOn);
     } catch (error) {
-      let message = SAVE_FAILED;
-      if (error.name === 'SaveConflictError' && generation === draftGeneration) {
+      console.warn('Baustellentag: save failed', error);
+      const conflict = error.name === 'SaveConflictError';
+      let message = SAVE_FAILED[conflict ? 'unknown' : core.saveFailure(error)];
+      if (conflict && generation === draftGeneration) {
         try {
           const stored = await workdays.loadForEdit(key);
           replaceVersion = stored ? stored.version : null;
           replacePending = true;
           replaceAskedAt = performance.now();
-          message = SAVE_CONFLICT;
+          message = (stored ? SAVE_CONFLICT : SAVE_DELETED) + (failedGeneration === generation ? OWN_ATTEMPT : '');
         } catch { /* the stored state cannot be read either: report it as not saved */ }
       }
       saving = false;
       renderOverview();
-      if (generation === draftGeneration) { warnStatus(message); revealStatus(); }
+      if (generation !== draftGeneration) { lostSave(key, 'nicht sicher gespeichert'); return; }
+      if (!conflict) failedGeneration = generation;
+      warnStatus(message); revealStatus();
       return;
     }
     setSaving(false);
+    setLostSave('');
+    failedGeneration = -1;
     // Another day was put into the editor meanwhile: leave it alone, only Mission Control shows the saved one.
     if (generation !== draftGeneration) { renderDashboard(); return; }
     reviewRequested = false;

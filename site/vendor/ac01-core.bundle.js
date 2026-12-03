@@ -1,4 +1,4 @@
-/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:d2a1b223a0301a4c, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/state/projekt-pult.js, src/planner/day-plan.js, src/state/day-edit.js, src/state/day-overview.js, src/timesheet/source.js, src/repository/day-report-repository.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/behinderung/wording.js, src/planner/plan.js, src/lv/leistungsstand.js, src/lv/nachtrag.js, src/state/day-report.js.
+/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:0ddce19be1f130c3, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/state/projekt-pult.js, src/planner/day-plan.js, src/state/day-edit.js, src/state/day-overview.js, src/timesheet/source.js, src/repository/day-report-repository.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/behinderung/wording.js, src/planner/plan.js, src/lv/leistungsstand.js, src/lv/nachtrag.js, src/state/day-report.js.
  * Rebuild: node mission-control-spfx/scripts/build-classic-bundle.mjs --entry ac01-core <this file>
  * Synthetic prototype. Templates, hours and checks are drafts, not approved rules. */
 (function () {
@@ -482,6 +482,8 @@ function planUebernahme(input) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.presentPeople = exports.sameDayKey = exports.isEmptyDay = void 0;
 exports.saveCheck = saveCheck;
+exports.saveBasis = saveBasis;
+exports.saveFailure = saveFailure;
 exports.addLocation = addLocation;
 exports.setEventKind = setEventKind;
 exports.dayStatus = dayStatus;
@@ -501,6 +503,17 @@ function saveCheck(input) {
     if (input.exists && !(0, exports.sameDayKey)(input.editingKey, input.key) && !input.replaceConfirmed)
         return 'confirm-replace';
     return 'save';
+}
+function saveBasis(input) {
+    if (input.replaceConfirmed)
+        return input.replaceVersion;
+    return (0, exports.sameDayKey)(input.editingKey, input.key) ? input.baseVersion : null;
+}
+function saveFailure(error) {
+    const { name, status } = (typeof error === 'object' && error !== null ? error : {});
+    if (name === 'SchemaValidationError')
+        return 'invalid-value';
+    return status === 401 || status === 403 ? 'no-access' : 'unknown';
 }
 function addLocation(locations, value) {
     const place = value.trim();
@@ -1813,5 +1826,5 @@ function applyPrefill(report, view, entries, source) {
     defs[id]((spec) => load(resolve(id, spec)), module.exports, module);
     return module.exports;
   }
-  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:d2a1b223a0301a4c" }));
+  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:0ddce19be1f130c3" }));
 })();

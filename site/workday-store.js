@@ -15,7 +15,8 @@
  *   createWorkdayStore()        in memory only; everything is lost when the page reloads (used by the contract tests);
  *   createStoredWorkdayStore()  keeps the days in this browser's localStorage on this device (nothing is sent anywhere),
  *                               key 'intrend-mc-demo:workdays:v1'; without usable storage it silently stays in memory and
- *                               isPersistent() says so. Local convenience for the private prototype with synthetic data:
+ *                               isPersistent() says so. Content it cannot read (broken or another version) is never overwritten:
+ *                               it stays untouched and this page view works in memory. Local convenience for the private prototype with synthetic data:
  *                               NOT a database, no sharing between devices or users, no backup, no merging.
  *                               Also used by the public demo (owner's decision of 2026-11-21): the public workflow allows browser
  *                               storage only in this file and in the planner bundle, only under this demo's own key (see
@@ -82,14 +83,14 @@
     const memory = createWorkdayStore();
     let inMemory = false;               // sticky: once storage fails, this page view works from memory (stored days were copied over)
     const storage = () => { try { const s = getStorage(); return s && typeof s.getItem === 'function' ? s : null; } catch { return null; } };
-    // null = storage unusable; [] = nothing stored (or unreadable content, treated as empty)
+    // null = storage unusable, or its content is not readable (it is then left untouched, never overwritten); [] = nothing stored
     const readDays = () => {
       const s = storage(); if (!s) return null;
       try {
         const raw = s.getItem(STORAGE_KEY); if (raw === null) return [];
         const data = JSON.parse(raw);
-        return data && data.version === 1 && Array.isArray(data.days) ? data.days.filter(day => isStoredDayReport(day, isValidDate)) : [];
-      } catch (error) { return error instanceof SyntaxError ? [] : null; }
+        return data && data.version === 1 && Array.isArray(data.days) ? data.days.filter(day => isStoredDayReport(day, isValidDate)) : null;
+      } catch { return null; }
     };
     const writeDays = days => { const s = storage(); if (!s) return false; try { s.setItem(STORAGE_KEY, JSON.stringify({ version: 1, days })); return true; } catch { return false; } };
     const toMemory = async days => { for (const day of days || []) await memory.save(day, versionOf(await memory.load(day))); inMemory = true; };
