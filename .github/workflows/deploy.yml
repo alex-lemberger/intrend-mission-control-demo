@@ -43,6 +43,7 @@ jobs:
             site/vendor/lv.bundle.js \
             site/vendor/planner.bundle.js \
             site/vendor/stundenzettel.bundle.js \
+            site/workday-list.js \
             site/workday-store.js)"
           test "$actual" = "$expected"
           for f in $expected; do test -s "$f"; done
