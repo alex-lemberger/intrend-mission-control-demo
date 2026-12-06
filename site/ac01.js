@@ -42,14 +42,18 @@
   root.AC01Demo = core.createAC01Demo(demo);
   if (!root.document) return;
 
-  const $ = selector => document.querySelector(selector);
-  const projectList = typeof projects !== 'undefined' ? projects : [{ id: 'demo', name: 'Demo-Bauprojekt Alpha' }];
+  // The editor works inside `scope`: the page itself in the demo, a shadow root in the web part host. Everything it looks up,
+  // listens to or appends stays inside that scope; what differs between the hosts comes in through `options`.
+  function mount(scope, options) {
+  const $ = selector => scope.querySelector(selector);
+  const styleHost = scope.documentElement ?? scope.host;
+  const projectList = options.projects;
   let employees = [newEmployee()];
   let events = [];
   const extras = { equipment: '', material: '', contacts: '' };
   let suggestions = [];
   // Shared working-day store (workday-store.js): the only place a saved day lives. AC-01 keeps just the day being edited.
-  const { toDayReport, store: workdays } = root.WorkdayStore;
+  const { toDayReport, store: workdays } = options;
   let editingKey = null;          // key of the saved day currently open, or null for a new day
   let baseVersion = null;         // store version of the opened or last saved day; null = the day is not stored yet
   let replaceVersion = null;      // version that was read when the replace question was shown
@@ -369,7 +373,7 @@
     const stateEl = $('#ac01-step-state');
     stateEl.textContent = editingKey ? (dirty ? 'Gespeichert · Änderungen noch offen' : 'Gespeichert · wird bearbeitet') : (dirty ? 'Neuer Tag · nicht gespeichert' : 'Neuer Tag');
     stateEl.dataset.mode = editingKey ? (dirty ? 'dirty' : 'saved') : (dirty ? 'dirty' : 'new');
-    document.getElementById('ac01-view').dataset.mode = editingKey ? 'edit' : 'new';
+    scope.getElementById('ac01-view').dataset.mode = editingKey ? 'edit' : 'new';
     updateActiveStep();
   }
   function updateActiveStep() {
@@ -381,15 +385,16 @@
     let index = 0;
     [0, 1, 2].forEach(i => { if (targets[i].getBoundingClientRect().top <= line) index = i; });
     const single = matchMedia('(max-width:950px)').matches;
-    if (single ? targets[3].getBoundingClientRect().top <= line : $('.ac01-report-area').contains(document.activeElement)) index = 3;
+    if (single ? targets[3].getBoundingClientRect().top <= line : $('.ac01-report-area').contains(scope.activeElement)) index = 3;
     stepButtons.forEach((button, i) => { if (i === index) button.setAttribute('aria-current', 'step'); else button.removeAttribute('aria-current'); });
   }
-  if (root.ResizeObserver) new ResizeObserver(() => { const h = stepsEl.offsetHeight; if (h) document.documentElement.style.setProperty('--ac-steps-h', `${h}px`); }).observe(stepsEl);
+  const observers = [];                                   // released by destroy() (web part)
+  if (root.ResizeObserver) { const o = new ResizeObserver(() => { const h = stepsEl.offsetHeight; if (h) styleHost.style.setProperty('--ac-steps-h', `${h}px`); }); o.observe(stepsEl); observers.push(o); }
   let stepFrame = 0;
   const scheduleActive = () => { if (!stepFrame) stepFrame = requestAnimationFrame(() => { stepFrame = 0; updateActiveStep(); }); };
-  window.addEventListener('scroll', scheduleActive, { passive: true });
+  window.addEventListener('scroll', scheduleActive, { passive: true, capture: true });   // capture: the host page scrolls its own container
   window.addEventListener('resize', scheduleActive);
-  document.addEventListener('focusin', scheduleActive);
+  scope.addEventListener('focusin', scheduleActive);
   stepsEl.addEventListener('click', event => {
     const button = event.target.closest('[data-step]');
     if (!button) return;
@@ -399,7 +404,7 @@
     updateActiveStep();
   });
   // The sticky column header must sit below the sticky strip, whatever height the strip has at the current width.
-  if (root.ResizeObserver) new ResizeObserver(() => { const h = overviewEl.offsetHeight; if (h) document.documentElement.style.setProperty('--ac-strip-h', `${h}px`); }).observe(overviewEl);
+  if (root.ResizeObserver) { const o = new ResizeObserver(() => { const h = overviewEl.offsetHeight; if (h) styleHost.style.setProperty('--ac-strip-h', `${h}px`); }); o.observe(overviewEl); observers.push(o); }
   // The strip is re-rendered often, so its jump buttons are handled by delegation.
   overviewEl.addEventListener('click', event => {
     const button = event.target.closest('[data-jump]');
@@ -558,7 +563,7 @@
     if (!opened.open || !opened.matches?.('.ac01-evidence, .ac01-affected')) return;
     opened.closest('.ac01-event')?.querySelectorAll('.ac01-evidence[open], .ac01-affected[open]').forEach(other => { if (other !== opened) other.open = false; });
   }, true);
-  document.addEventListener('click', event => {
+  scope.addEventListener('click', event => {
     eventsEl.querySelectorAll('.ac01-affected[open]').forEach(fold => { if (!fold.contains(event.target)) fold.open = false; });
   });
   eventsEl.addEventListener('input', event => {
@@ -745,7 +750,7 @@
       : { empty: 'Bitte einen Namen bzw. eine Kennung eintragen.', duplicate: 'Dieser Eintrag existiert in der Liste bereits.', 'firm-missing': 'Bitte die Firma des Subunternehmers angeben.' }[result.reason];
     if (!result.ok) return;
     dirLabel.value = '';
-    if (result.entry.group === 'own') document.getElementById('ac01-people')?.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(result.entry.label)}">`);
+    if (result.entry.group === 'own') scope.getElementById('ac01-people')?.insertAdjacentHTML('beforeend', `<option value="${escapeHtml(result.entry.label)}">`);
     renderPicker();
     dirLabel.focus();
   });
@@ -825,29 +830,40 @@
     employeesEl.querySelector(`[data-employee="${first.id}"] [data-employee-field="name"]`)?.focus();
   });
 
-  document.querySelectorAll('[data-jump]').forEach(button => button.addEventListener('click', () => {
+  scope.querySelectorAll('[data-jump]').forEach(button => button.addEventListener('click', () => {
     const target = $(button.dataset.jump);
     target.scrollIntoView({ block: 'start' });
     target.focus({ preventScroll: true });
   }));
   // iOS WebKit shows nothing in an empty time input; CSS draws a hint only there.
-  if (typeof CSS !== 'undefined' && CSS.supports('-webkit-touch-callout', 'none')) document.documentElement.classList.add('ios-webkit');
+  if (typeof CSS !== 'undefined' && CSS.supports('-webkit-touch-callout', 'none')) styleHost.classList.add('ios-webkit');
 
   // Options are examples only; this is not a project master-data catalogue.
   [['ac01-categories', categoryOptions], ['ac01-locations', locationOptions], ['ac01-people', peopleOptions]].forEach(([id, options]) => {
     const datalist = document.createElement('datalist');
     datalist.id = id;
     datalist.innerHTML = options.map(option => `<option value="${escapeHtml(option)}">`).join('');
-    document.body.append(datalist);
+    (scope.body ?? scope).append(datalist);
   });
 
   // ---- Save to Mission Control, reopen, new day ---------------------------------------------------------------
   const statusEl = $('#ac01-save-status');
+  // Is there already a stored day for the chosen project and date? A network store (`remote`) is asked once per key and again
+  // only after something changed it (save, conflict, another day put into the editor), never on every keystroke. The check
+  // that decides a save is separate and always reads fresh (saveDay).
+  let lookup = null;
+  const forgetLookup = () => { lookup = null; };
+  function storedDay(key) {
+    if (!key.projectId || !key.date) return Promise.resolve(false);
+    const id = JSON.stringify([key.projectId, key.date]);
+    if (!workdays.remote || lookup?.id !== id) lookup = { id, answer: workdays.load(key).then(day => Boolean(day), () => null) };
+    return lookup.answer;
+  }
   async function renderSaveStatus() {
     const token = ++statusToken;
     const key = { projectId: $('#ac01-project').value, date: $('#ac01-date').value };
     const label = `${projectNameOf(key.projectId)} · ${dateLabel(key.date)}`;
-    const existing = key.projectId && key.date ? await workdays.load(key) : null;
+    const existing = await storedDay(key);              // true / false, or null when it cannot be looked up right now
     if (token !== statusToken) return;                    // a newer render superseded this one
     const dirty = isDirty();
     const open = editingKey ? `${projectNameOf(editingKey.projectId)} · ${dateLabel(editingKey.date)}` : '';
@@ -856,11 +872,12 @@
     else if (existing && !sameKey(editingKey, key)) text = `Achtung: Für ${label} ist bereits ein Tag gespeichert. Speichern ersetzt ihn erst nach Bestätigung; geöffnet wird er über Mission Control.`;
     else if (editingKey) text = dirty ? `Gespeicherter Tag ${open} wird bearbeitet · ungespeicherte Änderungen.` : `Gespeicherter Tag ${open} geöffnet · keine ungespeicherten Änderungen.`;
     else text = dirty ? 'Neuer Tag · noch nicht gespeichert.' : 'Neuer, leerer Tag.';
-    statusEl.textContent = `${text} ${workdays.isPersistent() ? 'Gespeicherte Tage bleiben nur in diesem Browser auf diesem Gerät erhalten; nichts wird gesendet. Bitte nur erfundene Daten eingeben.' : 'Nur im Arbeitsspeicher dieser Demo: nach dem Neuladen der Seite ist alles weg.'}`;
+    if (existing === null) text += ' Ob für diesen Tag schon etwas gespeichert ist, ist gerade nicht prüfbar.';
+    statusEl.textContent = `${text} ${options.storageNote(workdays.isPersistent())}`;
     statusEl.classList.toggle('is-warning', replacePending || Boolean(existing && !sameKey(editingKey, key)));
     statusEl.dataset.dirty = String(dirty);               // drives the visible "Ungespeichert" marker
     renderSteps();
-    document.dispatchEvent(new CustomEvent('ac01-dirtychange'));   // app.js: nav marker and notices on Mission Control / Stundenzettel
+    scope.dispatchEvent(new CustomEvent('ac01-dirtychange'));   // app.js: nav marker and notices on Mission Control / Stundenzettel
   }
 
   // A message of the save itself: a status refresh that is still loading must not overwrite it.
@@ -871,7 +888,8 @@
   const SAVE_FAILED = {                                    // by core.saveFailure
     'unknown': 'Nicht sicher gespeichert. Eingaben bleiben hier; bitte erneut speichern.',
     'invalid-value': 'Nicht sicher gespeichert: Ein Wert ist zu lang oder ungültig. Eingaben bleiben hier; bitte kürzen oder korrigieren und dann speichern.',
-    'no-access': 'Nicht sicher gespeichert: Keine Berechtigung oder Anmeldung abgelaufen. Eingaben bleiben hier; Speichern gelingt erst, wenn der Zugriff wieder besteht.'
+    'no-access': 'Nicht sicher gespeichert: Keine Berechtigung oder Anmeldung abgelaufen. Eingaben bleiben hier; Speichern gelingt erst, wenn der Zugriff wieder besteht.',
+    'stored-incomplete': 'Nicht gespeichert: Der schon gespeicherte Eintrag für diesen Tag ist unvollständig oder doppelt vorhanden. Noch einmal speichern hilft nicht. Eingaben bleiben hier; der gespeicherte Eintrag muss zuerst geprüft oder repariert werden.'
   };
   // A save whose day is no longer in the editor must not fail silently. Stays until the next successful save.
   function setLostSave(text) { const el = $('#ac01-lost-save'); el.hidden = !text; el.textContent = text; }
@@ -915,6 +933,7 @@
         if (generation !== draftGeneration) { lostSave(key, 'nicht gespeichert'); renderOverview(); return; }
         replaceVersion = existing.version;
         replacePending = true;                            // set after the render that precedes this click, reset by the next edit
+        forgetLookup();
         replaceAskedAt = performance.now();
         renderOverview();
         renderSaveStatus();
@@ -936,6 +955,7 @@
         } catch { /* the stored state cannot be read either: report it as not saved */ }
       }
       saving = false;
+      forgetLookup();
       renderOverview();
       if (generation !== draftGeneration) { lostSave(key, 'nicht sicher gespeichert'); return; }
       if (!conflict) failedGeneration = generation;
@@ -943,10 +963,11 @@
       return;
     }
     setSaving(false);
+    forgetLookup();
     setLostSave('');
     failedGeneration = -1;
     // Another day was put into the editor meanwhile: leave it alone, only Mission Control shows the saved one.
-    if (generation !== draftGeneration) { renderDashboard(); return; }
+    if (generation !== draftGeneration) { options.onStoreChanged(); return; }
     reviewRequested = false;
     editingKey = key;
     baseVersion = version;
@@ -955,15 +976,27 @@
     setHerkunft('');                                    // „please check and then save“ is done
     renderOverview();
     // Input typed while saving is not stored yet: stay in the editor, it counts as unsaved.
-    if (!isDirty() && typeof showSavedWorkday === 'function') showSavedWorkday(report, summarize(report), Boolean(existing));
+    if (!isDirty()) options.onSaved(report, summarize(report), Boolean(existing));
     renderSaveStatus();
   }
 
   // Opens a saved day for editing. Business data comes back exactly as saved; UI-only row state starts fresh.
+  // Entry ids are written into attributes and selectors. Ids from this editor are plain; anything else (a list item edited by
+  // hand in the shared list) gets a new id before it reaches the page.
+  const SAFE_ID = /^[\w-]{1,80}$/;
+  function withSafeIds(day) {
+    const renamed = new Map(); let n = 0;
+    const safe = id => { if (SAFE_ID.test(id)) return id; if (!renamed.has(id)) renamed.set(id, `ersetzt-${Date.now().toString(36)}-${++n}`); return renamed.get(id); };
+    day.employees.forEach(e => { e.id = safe(e.id); e.assignments.forEach(x => { x.id = safe(x.id); }); });
+    day.events.forEach(v => { v.id = safe(v.id); v.people = v.people.map(safe); });
+    return day;
+  }
+
   function openDay(report, { copyOf = '', plan = null, version = null } = {}) {
     draftGeneration += 1;
+    forgetLookup();
     baseVersion = copyOf || plan ? null : version;
-    const copy = structuredClone(report);
+    const copy = withSafeIds(structuredClone(report));
     employees = copy.employees.length ? copy.employees.map(employee => ({ ...employee, collapsed: copy.employees.length > 1, selected: false, prefill: plan?.prefillIds.includes(employee.id) ? 'aus dem Planer' : '' })) : [newEmployee()];
     events = copy.events;
     Object.assign(extras, copy.extras);
@@ -1002,6 +1035,7 @@
       return;
     }
     draftGeneration += 1;
+    forgetLookup();
     baseVersion = null;
     employees = [newEmployee()];
     events = [];
@@ -1028,10 +1062,26 @@
   $('#ac01-view').addEventListener('keydown', event => { if (event.repeat && event.key === 'Enter' && event.target.closest('[data-action="save-day"]')) event.preventDefault(); });
   // "＋ Baustellentag erfassen" outside the navigation: a saved day with no unsaved changes becomes a new empty day.
   // Unsaved input, or a new day already open, is left alone (the caller only switches the view).
-  root.AC01Workday = { open: openDay, openCopy, openPlan, notice: text => setHerkunft(text), isDirty, startNew: () => { if (editingKey && !isDirty()) newDay(); }, draftKey: () => ({ projectId: $('#ac01-project').value, date: $('#ac01-date').value }), currentKey: () => (editingKey ? { ...editingKey } : null) };
+  const destroy = () => { window.removeEventListener('scroll', scheduleActive, { capture: true }); window.removeEventListener('resize', scheduleActive); observers.forEach(o => o.disconnect()); };
+  const api = { destroy, open: openDay, openCopy, openPlan, notice: text => setHerkunft(text), isDirty, startNew: () => { if (editingKey && !isDirty()) newDay(); }, draftKey: () => ({ projectId: $('#ac01-project').value, date: $('#ac01-date').value }), currentKey: () => (editingKey ? { ...editingKey } : null) };
 
   renderEmployees();
   renderEvents();
   savedSnapshot = snapshot();
   renderSaveStatus();
+  return api;
+  }
+
+  root.AC01Editor = { mount };
+  // The demo page carries the editor markup itself and starts it with the browser store and the shell of app.js.
+  if (root.document.getElementById('ac01-view')) {
+    const { toDayReport, store } = root.WorkdayStore;
+    root.AC01Workday = mount(root.document, {
+      store, toDayReport,
+      projects: typeof projects !== 'undefined' ? projects : [{ id: 'demo', name: 'Demo-Bauprojekt Alpha' }],
+      storageNote: persistent => persistent ? 'Gespeicherte Tage bleiben nur in diesem Browser auf diesem Gerät erhalten; nichts wird gesendet. Bitte nur erfundene Daten eingeben.' : 'Nur im Arbeitsspeicher dieser Demo: nach dem Neuladen der Seite ist alles weg.',
+      onSaved: (report, summary, replaced) => { if (typeof showSavedWorkday === 'function') showSavedWorkday(report, summary, replaced); },
+      onStoreChanged: () => renderDashboard()
+    });
+  }
 })(globalThis);

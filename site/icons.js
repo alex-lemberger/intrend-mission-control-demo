@@ -30,8 +30,8 @@
     archive: '<rect x="2" y="3" width="20" height="5" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>'
   };
   const svg = name => PATHS[name] ? `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${PATHS[name]}</svg>` : '';
-  const fill = () => {
-    document.querySelectorAll('i[data-icon]:not([data-icon-done])').forEach(el => {
+  const fill = (scope = document) => {
+    scope.querySelectorAll('i[data-icon]:not([data-icon-done])').forEach(el => {
       el.innerHTML = svg(el.dataset.icon);
       el.setAttribute('data-icon-done', '');
       el.setAttribute('aria-hidden', 'true');
@@ -39,7 +39,10 @@
   };
   let queued = false;
   const schedule = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; fill(); }); };
-  window.McIcons = { svg, fill };
-  const start = () => { fill(); new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true }); };
+  // For content outside the page body (a shadow root): fill now and after every change; returns the function that stops it.
+  const watch = node => { fill(node); const observer = new MutationObserver(() => fill(node)); observer.observe(node, { childList: true, subtree: true }); return () => observer.disconnect(); };
+  window.McIcons = { svg, fill, watch };
+  // A host page without icons of its own (the web part host) is left alone; it uses watch() on its container.
+  const start = () => { if (!document.querySelector('i[data-icon]')) return; fill(); new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true }); };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

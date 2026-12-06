@@ -1,4 +1,4 @@
-/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:0ddce19be1f130c3, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/state/projekt-pult.js, src/planner/day-plan.js, src/state/day-edit.js, src/state/day-overview.js, src/timesheet/source.js, src/repository/day-report-repository.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/behinderung/wording.js, src/planner/plan.js, src/lv/leistungsstand.js, src/lv/nachtrag.js, src/state/day-report.js.
+/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:8323b5d120d7707f, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/state/projekt-pult.js, src/planner/day-plan.js, src/state/day-edit.js, src/state/day-overview.js, src/timesheet/source.js, src/repository/day-report-repository.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/behinderung/wording.js, src/planner/plan.js, src/lv/leistungsstand.js, src/lv/nachtrag.js, src/state/day-report.js.
  * Rebuild: node mission-control-spfx/scripts/build-classic-bundle.mjs --entry ac01-core <this file>
  * Synthetic prototype. Templates, hours and checks are drafts, not approved rules. */
 (function () {
@@ -439,7 +439,7 @@ const tagAusPlan = (s, date) => {
                 return [];
             const ressourcen = s.resources.filter(r => ids.has(r.id))
                 .map(r => ({ id: r.id, type: r.type, label: r.label, members: [...(r.members ?? [])], headcount: r.headcount, doppelt: doubled.has(r.id) }));
-            return [{ taskId: t.id, planKey: t.planKey, title: t.title, ort: [t.level, t.area].filter(Boolean).join(' · '), lvRef: t.lvRef, ressourcen }];
+            return [{ taskId: t.id, planKey: t.planKey, title: t.title, ort: t.ort, lvRef: t.lvRef, ressourcen }];
         });
         return leistungen.length ? [{ date, objektId: o.id, objektName: o.name, leistungen, hinweise: missingNames(leistungen) }] : [];
     });
@@ -513,6 +513,8 @@ function saveFailure(error) {
     const { name, status } = (typeof error === 'object' && error !== null ? error : {});
     if (name === 'SchemaValidationError')
         return 'invalid-value';
+    if (name === 'IncompleteDayError')
+        return 'stored-incomplete';
     return status === 401 || status === 403 ? 'no-access' : 'unknown';
 }
 function addLocation(locations, value) {
@@ -992,6 +994,7 @@ exports.PERIOD_LABELS = [
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.downstreamTasks = exports.checkDependency = exports.removeDependency = exports.addDependency = exports.wouldCreateCycle = exports.endEvent = exports.assessEvent = exports.createEventFromTask = exports.withEventNumbers = exports.eventNumber = exports.EVENT_NUMBER = exports.dispositionByObjekt = exports.weeklyDisposition = exports.occupancyOn = exports.findConflicts = exports.changeAssignment = exports.setAssignmentRange = exports.assignDay = exports.assign = exports.updateResource = exports.addResource = exports.suggestPlanKey = exports.removeAssignment = exports.findUnderstaffing = exports.moveSoll = exports.sollAfterDrag = exports.updateTask = exports.addTask = exports.addObjekt = exports.taskProblems = exports.emptyPlan = exports.barOnAxis = exports.buildAxis = exports.mondayOf = exports.isoWeek = exports.weekdayOf = exports.diffDays = exports.addDays = exports.isIsoDay = exports.NACHWEIS_ARTEN = exports.JA_NEIN_WERTE = exports.GENUTZT_WERTE = exports.VORHANDEN_WERTE = exports.WIRKUNGEN = exports.parseMemberNames = exports.resourceDisplayName = exports.OBJEKT_NAME = void 0;
+exports.migrateLegacyPlace = migrateLegacyPlace;
 const ids_ts_1 = require("../core/ids.js");
 exports.OBJEKT_NAME = /^(\d{4}) (\S.*)$/;
 const resourceDisplayName = (r, maxNames = 3) => {
@@ -1114,7 +1117,7 @@ const addTask = (s, input) => {
     if (input.objektId && !s.objekte.some(o => o.id === input.objektId))
         throw new RangeError('unknown objekt');
     const task = {
-        id: (0, ids_ts_1.nextId)('pt'), planKey: input.planKey, objektId: input.objektId ?? '', title: input.title, area: input.area ?? '', level: input.level ?? '', lvRef: input.lvRef ?? '',
+        id: (0, ids_ts_1.nextId)('pt'), planKey: input.planKey, objektId: input.objektId ?? '', title: input.title, ort: input.ort ?? '', lvRef: input.lvRef ?? '',
         sollStart: input.sollStart, sollEnd: input.sollEnd, istStart: input.istStart ?? '', istEnd: input.istEnd ?? '',
         progress: input.progress ?? 0, status: input.status ?? 'geplant', rowOrder: s.tasks.length + 1, requiredHeads: input.requiredHeads ?? 0
     };
@@ -1139,6 +1142,24 @@ const updateTask = (s, taskId, patch) => {
     return { ...s, tasks: s.tasks.map(x => x.id === taskId ? next : x) };
 };
 exports.updateTask = updateTask;
+function migrateLegacyPlace(s) {
+    const fold = (o) => {
+        const r = { ...o };
+        if (!('area' in r) && !('level' in r))
+            return o;
+        if (typeof r.ort !== 'string') {
+            r.ort = [r.level, r.area].map(v => (typeof v === 'string' ? v.trim() : '')).filter(Boolean).join(' · ');
+        }
+        delete r.area;
+        delete r.level;
+        return r;
+    };
+    return {
+        ...s,
+        tasks: s.tasks.map(fold),
+        events: s.events.map(e => (e && typeof e === 'object' && e.snapshot ? { ...e, snapshot: fold(e.snapshot) } : e)),
+    };
+}
 const sollAfterDrag = (t, mode, days) => {
     if (!Number.isInteger(days))
         throw new RangeError('whole days only');
@@ -1387,7 +1408,7 @@ const createEventFromTask = (s, taskId, input, takenOn) => {
         return { type: r.type, label: r.label, from: a.from, to: a.to };
     });
     const snapshot = {
-        taskId, planKey: t.planKey, title: t.title, area: t.area, level: t.level, lvRef: t.lvRef,
+        taskId, planKey: t.planKey, title: t.title, ort: t.ort, lvRef: t.lvRef,
         sollStart: t.sollStart, sollEnd: t.sollEnd, resources, takenOn
     };
     const event = {
@@ -1826,5 +1847,5 @@ function applyPrefill(report, view, entries, source) {
     defs[id]((spec) => load(resolve(id, spec)), module.exports, module);
     return module.exports;
   }
-  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:0ddce19be1f130c3" }));
+  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:8323b5d120d7707f" }));
 })();
