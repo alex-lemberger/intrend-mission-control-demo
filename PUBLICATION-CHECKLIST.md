@@ -524,3 +524,12 @@ veröffentlicht auf ausdrückliche Anweisung des Nutzers ("да давай ко�
 - [x] Tests: SPFx 553/553, typecheck, Planer 51/51, Stundenzettel 15/15, store 30/30, ui-tests 56/56, Integration 88/88 (privat) und 89/89 (öffentliches Paket). Headless-Chrome-Smoke auf der öffentlichen Adresse bestanden.
 - [x] Geänderte Dateien: `index.html` (nur Token), `vendor/planner.bundle.js` (neutral gebaut). Bis 5 Wochen voller Name, bei Bedarf neben dem Balken.
 - [ ] Nicht geprüft: die Namen auf der Live-Adresse, „Planer groß“ mit Auge, Größenänderung während des Ziehens, Touch, Safari, Screenreader.
+
+## 2026-12-06 – Public demo s85: ein Feld „Ort“ statt Bereich und Ebene, Liste der Tage, Hinweise beim Öffnen
+
+veröffentlicht auf ausdrückliche Anweisung des Nutzers ("B, и публикуй после проверок")
+
+- [x] Demo-Commit `648cc35`, Integrations-Commits `3431d1c` und Token `ce1b735`, spfx `2ed796b` (lokal, nicht gepusht), Release-Token `2026-12-06-s85`, GitHub-Pages-Lauf `47679215892` erfolgreich, SHA-256 aller 16 Dateien stimmt; Prüfschritt des Workflows lokal bestanden. Neue Datei in der Allowlist: `workday-list.js` (Liste gespeicherter Tage; fehlte seit der Auslagerung aus `app.js`).
+- [x] Tests: SPFx 569/569, typecheck, Planer 51/51, Stundenzettel 15/15, store 30/30, ui-tests 56/56, Integration 98/98 (privat) und 99/99 (öffentliches Paket). Headless-Chrome-Smoke auf der öffentlichen Adresse bestanden.
+- [x] Geänderte Dateien: `ac01.js`, `app.js`, `icons.js`, `index.html`, `timesheet-view.js`, `workday-list.js` (neu), `vendor/ac01-core.bundle.js`, `vendor/planner.bundle.js`, `vendor/stundenzettel.bundle.js` (alle neutral gebaut). Formular Planvorgang: ein Feld „Ort“ (Freitext); gespeicherte Pläne im Browser werden beim Öffnen zu „Ebene · Bereich“ zusammengeführt. Öffnen eines Tages aus der Liste zeigt „wird geöffnet …“, der letzte Klick gewinnt. Kommentare nennen das Hostprodukt nicht mehr (Namensprüfung).
+- [ ] Nicht geprüft: die Live-Adresse mit dem Auge (nur Skript und Smoke; lokal die Formulare bei 1440 und 390 px angesehen), echte alte Browserdaten aus s84, Safari, echtes Telefon, Screenreader. Beobachtung: in der dichten Zeile der Gesamtansicht wird ein langer Ort abgeschnitten („1. OG · Ba…“).
