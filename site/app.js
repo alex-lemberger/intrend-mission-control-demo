@@ -283,10 +283,11 @@ function griffSetze(art, wert) {
   if (art === 'spalte') {
     m.style.setProperty('--pult-col', `${Math.round(Math.max(160, Math.min(wert, r.width - 16 - GRIFF_GAP - 420)))}px`);
   } else if (planer) {
-    // The planner never gets more room than its content needs (no empty band below it) and keeps at least 200 px (or its content).
+    // Upwards the handle goes until 105 px are left (head of the Leistungsbestand and the whole button beside it), even if
+    // that leaves room below the planner; downwards the planner keeps at least 200 px (or its content).
     const natur = Math.round($('#planner-host').getBoundingClientRect().height) + 2, oben = lv.top - r.top;
     const frei = r.height - 8 - oben - GRIFF_GAP;                         // room for Leistungsbestand + planner together
-    const klein = Math.max(80, frei - natur), gross = frei - Math.min(200, natur);
+    const klein = 105, gross = frei - Math.min(200, natur);
     m.classList.add('pult-fest');
     m.style.setProperty('--pult-lv-h', `${Math.round(Math.max(klein, Math.min(wert, gross)))}px`);
   } else {
