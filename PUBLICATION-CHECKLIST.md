@@ -533,3 +533,12 @@ veröffentlicht auf ausdrückliche Anweisung des Nutzers ("B, и публику�
 - [x] Tests: SPFx 569/569, typecheck, Planer 51/51, Stundenzettel 15/15, store 30/30, ui-tests 56/56, Integration 98/98 (privat) und 99/99 (öffentliches Paket). Headless-Chrome-Smoke auf der öffentlichen Adresse bestanden.
 - [x] Geänderte Dateien: `ac01.js`, `app.js`, `icons.js`, `index.html`, `timesheet-view.js`, `workday-list.js` (neu), `vendor/ac01-core.bundle.js`, `vendor/planner.bundle.js`, `vendor/stundenzettel.bundle.js` (alle neutral gebaut). Formular Planvorgang: ein Feld „Ort“ (Freitext); gespeicherte Pläne im Browser werden beim Öffnen zu „Ebene · Bereich“ zusammengeführt. Öffnen eines Tages aus der Liste zeigt „wird geöffnet …“, der letzte Klick gewinnt. Kommentare nennen das Hostprodukt nicht mehr (Namensprüfung).
 - [ ] Nicht geprüft: die Live-Adresse mit dem Auge (nur Skript und Smoke; lokal die Formulare bei 1440 und 390 px angesehen), echte alte Browserdaten aus s84, Safari, echtes Telefon, Screenreader. Beobachtung: in der dichten Zeile der Gesamtansicht wird ein langer Ort abgeschnitten („1. OG · Ba…“).
+
+## 2026-12-07 – Public demo s86: Trennleiste der Gesamtansicht lässt sich nach oben ziehen
+
+veröffentlicht auf ausdrückliche Anweisung des Nutzers ("да, подними до 105, потом коммить и публикуй s86")
+
+- [x] Demo-Commit `39aa9c2`, Integrations-Token-Commit `a53c055`, Release-Token `2026-12-07-s86`, GitHub-Pages-Lauf `47838191285` erfolgreich, SHA-256 aller 16 Dateien stimmt; Prüfschritt des Workflows lokal bestanden (ein erster Lauf stoppte dort vor jedem Commit: interne Änderungsnummer in einem Kommentar, entfernt).
+- [x] Tests: SPFx 569/569, typecheck, Planer 51/51, Stundenzettel 15/15, store 30/30, ui-tests 56/56, Integration 98/98 (privat) und 99/99 (öffentliches Paket). Headless-Chrome-Smoke auf der öffentlichen Adresse bestanden.
+- [x] Geänderte Dateien: `app.js`, `index.html` (Token). In „Planer groß“ geht die Leiste nach oben, bis 105 px bleiben.
+- [ ] Nicht geprüft: die Leiste auf der Live-Adresse mit Maus und Auge (lokal in Headless Chrome angesehen), Touch, Safari, Telefon.
