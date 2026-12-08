@@ -338,7 +338,7 @@
     const empty = isEmptyDay();
     const { alarm, conflicts } = core.dayStatus(summary, empty, reviewRequested);
     const clarifySub = empty ? 'Noch nichts erfasst' : conflicts.length ? `${conflicts.length} ${conflicts.length === 1 ? 'Widerspruch' : 'Widersprüche'} prüfen` : open ? 'Angaben fehlen noch' : 'Entwurf · ungeprüft';
-    const stat = (label, value, extra = '') => `<div class="ac01-stat"><small>${label}</small><strong>${value}</strong>${extra ? `<span>${escapeHtml(extra)}</span>` : ''}</div>`;
+    const stat = (label, value, extra = '') => `<div class="ac01-stat"><small>${label}</small><strong>${value}</strong>${extra ? `<span title="${escapeHtml(extra)}">${escapeHtml(extra)}</span>` : ''}</div>`;
     overviewEl.innerHTML = stat('Mitarbeitende', `${summary.named}${summary.unnamed && !empty ? ` <em>+${summary.unnamed} ohne Namen</em>` : ''}`)
       + stat('Zeitfenster', window_, 'früh. Beginn–spät. Ende')
       + stat('Arbeitszeilen', String(summary.assignmentCount))

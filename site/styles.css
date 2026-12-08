@@ -189,6 +189,8 @@ body[data-draft-dirty] .mobile-nav [data-view="ac01"]::after{position:absolute;t
 .case-pick{display:flex;flex-wrap:wrap;align-items:center;gap:10px 20px;margin:0 0 20px}
 .case-note{margin:0;color:var(--muted);font-size:13px;line-height:1.45;max-width:80ch;flex:1 1 320px}
 .case-tools{display:flex;flex-wrap:wrap;gap:8px}
+/* Phone: the four examples as an even 2 x 2 grid instead of rows of one and two (UI audit 2026-12-08). */
+@media(max-width:760px){.case-seg{display:grid;grid-template-columns:1fr 1fr;width:100%}.case-seg button{padding:var(--s2) var(--s3);text-align:center}.case-seg button:nth-child(odd){border-left:0}.case-seg button:nth-child(n+3){border-top:1px solid var(--line-strong)}}
 .case-tools button.armed{background:var(--note-bg);border-color:var(--stoer);color:var(--note-ink)}/* Planner page: every action button is primary (owner's decision 2026-11-21). The example chooser stays a toggle group (pressed or not); the armed state of the delete button keeps its warning look. */
 /* Gesamtansicht: offered only on a wide screen with a mouse. */
 .nav-item[data-view="overview"]{display:none}
