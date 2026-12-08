@@ -534,6 +534,15 @@ veröffentlicht auf ausdrückliche Anweisung des Nutzers ("B, и публику�
 - [x] Geänderte Dateien: `ac01.js`, `app.js`, `icons.js`, `index.html`, `timesheet-view.js`, `workday-list.js` (neu), `vendor/ac01-core.bundle.js`, `vendor/planner.bundle.js`, `vendor/stundenzettel.bundle.js` (alle neutral gebaut). Formular Planvorgang: ein Feld „Ort“ (Freitext); gespeicherte Pläne im Browser werden beim Öffnen zu „Ebene · Bereich“ zusammengeführt. Öffnen eines Tages aus der Liste zeigt „wird geöffnet …“, der letzte Klick gewinnt. Kommentare nennen das Hostprodukt nicht mehr (Namensprüfung).
 - [ ] Nicht geprüft: die Live-Adresse mit dem Auge (nur Skript und Smoke; lokal die Formulare bei 1440 und 390 px angesehen), echte alte Browserdaten aus s84, Safari, echtes Telefon, Screenreader. Beobachtung: in der dichten Zeile der Gesamtansicht wird ein langer Ort abgeschnitten („1. OG · Ba…“).
 
+## 2026-12-08 – Public demo s87: Planer und Baustellentag am Telefon (UI-Audit)
+
+veröffentlicht auf ausdrückliche Anweisung des Nutzers ("давай 3 и потом коммит пуш и публикуем")
+
+- [x] Demo-Commit `4befeb9`, Integrations-Token-Commit `72881f8`, Release-Token `2026-12-08-s87`, GitHub-Pages-Lauf `47955591318` erfolgreich, SHA-256 aller 16 Dateien stimmt; Prüfschritt des Workflows lokal bestanden.
+- [x] Tests: SPFx 569/569, typecheck, Planer 51/51, Stundenzettel 15/15, store 30/30, ui-tests 58/58, Integration 98/98 (privat) und 99/99 (öffentliches Paket). Headless-Chrome-Smoke auf der öffentlichen Adresse bestanden.
+- [x] Geänderte Dateien: `ac01.css`, `ac01.js`, `index.html` (Token), `spacing.css`, `styles.css`, `vendor/planner.bundle.js`. Am Telefon: schmale Beschriftungsspalte des Planers (150 px, galt vorher nie), Zeitraum oben und Zurück/Weiter/Heute/Tag in einer Zeile, Beispielauswahl 2 × 2, lange Kolonnennamen umbrechen; Tageskopf des Planers und Kachel-Beschriftungen 12 px; Unterzeile der Kacheln bricht am Telefon um, breiter mit Tooltip.
+- [ ] Nicht geprüft: Live-Adresse mit dem Auge (lokal in Headless Chrome angesehen), echtes Telefon, Safari, Touch-Gesten.
+
 ## 2026-12-07 – Public demo s86: Trennleiste der Gesamtansicht lässt sich nach oben ziehen
 
 veröffentlicht auf ausdrückliche Anweisung des Nutzers ("да, подними до 105, потом коммить и публикуй s86")
