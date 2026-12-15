@@ -88,10 +88,11 @@
   // Where an opened day comes from (planner). Above the form: #ac01-message sits inside a folded block and would not be seen.
   function setHerkunft(text) { const el = $('#ac01-herkunft'); el.hidden = !text; el.textContent = text; }
 
-  function setMessage(text, error = false) {
+  function setMessage(text, tone = false) {
     messageEl.hidden = !text;
     messageEl.textContent = text;
-    messageEl.classList.toggle('error', error);
+    messageEl.classList.toggle('error', tone === true || tone === 'error');
+    messageEl.classList.toggle('warn', tone === 'warn');
   }
 
   const chipsMarkup = assignment => assignment.locations.map((location, index) =>
@@ -806,7 +807,7 @@
   $('#ac01-interpret').addEventListener('click', () => {
     const parsed = parseDemonstrationText($('#ac01-input').value);
     suggestions = parsed || [];
-    setMessage(parsed ? '' : 'Dieser Wortlaut wird in der Demo nicht erkannt. Prüfen Sie mögliche Diktierfehler im Text oder tragen Sie die Arbeit direkt im Dashboard ein.', !parsed);
+    setMessage(parsed ? '' : 'Kein Vorschlag erkannt. Die Texteingabe versteht nur den vorgegebenen Beispielsatz (Anzahl Mitarbeiter, Arbeit, Geschoss); freie Texte erkennt sie nicht. Ihr Text bleibt unverändert und es wurde nichts geändert. Bitte tragen Sie die Arbeit direkt im Dashboard ein.', parsed ? false : 'warn');
     renderSuggestions();
   });
 
