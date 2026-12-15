@@ -551,3 +551,13 @@ veröffentlicht auf ausdrückliche Anweisung des Nutzers ("да, подними 
 - [x] Tests: SPFx 569/569, typecheck, Planer 51/51, Stundenzettel 15/15, store 30/30, ui-tests 56/56, Integration 98/98 (privat) und 99/99 (öffentliches Paket). Headless-Chrome-Smoke auf der öffentlichen Adresse bestanden.
 - [x] Geänderte Dateien: `app.js`, `index.html` (Token). In „Planer groß“ geht die Leiste nach oben, bis 105 px bleiben.
 - [ ] Nicht geprüft: die Leiste auf der Live-Adresse mit Maus und Auge (lokal in Headless Chrome angesehen), Touch, Safari, Telefon.
+
+## 2026-12-15 — Release s88
+
+veröffentlicht auf ausdrückliche Anweisung des Nutzers ("закоммить доки SC-109 и опубликуй")
+
+- [x] Demo-Commit `bfc5cc9`, Integrations-Token-Commit `e9e2d33`, Release-Token `2026-12-15-s88`, GitHub-Pages-Lauf `49640851481` erfolgreich, SHA-256 aller 16 Dateien stimmt; Prüfschritt des Workflows lokal bestanden.
+- [x] Tests: SPFx 572/572, typecheck, Planer 51/51, Stundenzettel 15/15, store 30/30, ui-tests 58/58, Integration 98/98 (privat) und 99/99 (öffentliches Paket). Headless-Chrome-Smoke auf der öffentlichen Adresse bestanden.
+- [x] Geänderte Dateien: `ac01.css`, `ac01.js`, `index.html`, `vendor/planner.bundle.js`. Inhalt: neutrale Hinweismeldung statt roter Fehler in der experimentellen Texteingabe (Peters Diktattest, SC-109); der Planer-Bundle wurde aus den aktuellen SPFx-Quellen neu gebaut und enthält dadurch auch die frühere Korrektur „Seitenfenster liegt über der SharePoint-Leiste“ (`showPopover`).
+- [ ] Nicht geprüft: die neue Meldung auf der Live-Adresse mit dem Auge, Telefon, Safari.
+
