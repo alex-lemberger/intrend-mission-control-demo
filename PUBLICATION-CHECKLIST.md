@@ -561,3 +561,11 @@ veröffentlicht auf ausdrückliche Anweisung des Nutzers ("закоммить д
 - [x] Geänderte Dateien: `ac01.css`, `ac01.js`, `index.html`, `vendor/planner.bundle.js`. Inhalt: neutrale Hinweismeldung statt roter Fehler in der experimentellen Texteingabe (Peters Diktattest, SC-109); der Planer-Bundle wurde aus den aktuellen SPFx-Quellen neu gebaut und enthält dadurch auch die frühere Korrektur „Seitenfenster liegt über der SharePoint-Leiste“ (`showPopover`).
 - [ ] Nicht geprüft: die neue Meldung auf der Live-Adresse mit dem Auge, Telefon, Safari.
 
+
+## s89, 2026-12-16
+veröffentlicht auf ausdrückliche Anweisung des Nutzers ("закоммить и запушь и обновим публичное демо")
+
+- [x] Demo-Commit `3c1201f`, Integrations-Token-Commit `e433639`, Release-Token `2026-12-16-s89`, GitHub-Pages-Lauf `49881415846` erfolgreich, SHA-256 aller 16 Dateien stimmt; Prüfschritt des Workflows lokal bestanden (erster Versuch gestoppt: Produktname in einem Kommentar, Kommentar umformuliert, `088afa0`).
+- [x] Tests: SPFx 577/577, typecheck, Planer 51/51, Stundenzettel 15/15, store 30/30, ui-tests 58/58, Integration 98/98 (privat) und 99/99 (öffentliches Paket). Headless-Chrome-Smoke bestanden.
+- [x] Geänderte Dateien: `ac01.js`, `index.html`, `vendor/ac01-core.bundle.js`. Inhalt: diktierten Text als Ereignis-Entwurf übernehmen; die Begriffskorrektur ist ohne Liste im Demo nicht sichtbar.
+- [ ] Nicht geprüft: die neue Schaltfläche auf der Live-Adresse mit dem Auge, Telefon, Safari.
