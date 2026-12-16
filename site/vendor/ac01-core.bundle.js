@@ -1,4 +1,4 @@
-/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:8323b5d120d7707f, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/state/projekt-pult.js, src/planner/day-plan.js, src/state/day-edit.js, src/state/day-overview.js, src/timesheet/source.js, src/repository/day-report-repository.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/behinderung/wording.js, src/planner/plan.js, src/lv/leistungsstand.js, src/lv/nachtrag.js, src/state/day-report.js.
+/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:d178481afbd61daf, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/state/projekt-pult.js, src/planner/day-plan.js, src/state/day-edit.js, src/state/day-overview.js, src/timesheet/source.js, src/repository/day-report-repository.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/core/terms.js, src/behinderung/wording.js, src/planner/plan.js, src/lv/leistungsstand.js, src/lv/nachtrag.js, src/state/day-report.js.
  * Rebuild: node mission-control-spfx/scripts/build-classic-bundle.mjs --entry ac01-core <this file>
  * Synthetic prototype. Templates, hours and checks are drafts, not approved rules. */
 (function () {
@@ -95,6 +95,7 @@ Object.defineProperty(exports, "applyBulk", { enumerable: true, get: function ()
 var directory_ts_1 = require("./directory.js");
 Object.defineProperty(exports, "addDirectoryEntry", { enumerable: true, get: function () { return directory_ts_1.addDirectoryEntry; } });
 __exportStar(require("./disruption.js"), exports);
+__exportStar(require("./terms.js"), exports);
 
 },
 "src/compat/ac01-demo-api.js": function (require, exports, module) {
@@ -952,6 +953,37 @@ function toggleDisruptionId(reasons, id, on) {
 }
 const disruptionLabel = (catalog, id) => catalog.find(entry => entry.id === id)?.label ?? id;
 exports.disruptionLabel = disruptionLabel;
+
+},
+"src/core/terms.js": function (require, exports, module) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.suggestTermFixes = suggestTermFixes;
+const escape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const fold = (value) => value.toLowerCase().replace(/\s+/g, ' ');
+function suggestTermFixes(text, terms) {
+    const byWrong = new Map();
+    for (const { term, wrong } of terms)
+        for (const alias of wrong)
+            if (alias.trim())
+                byWrong.set(fold(alias.trim()), term);
+    if (!byWrong.size)
+        return { text, fixes: [] };
+    const pattern = [...byWrong.keys()].sort((a, b) => b.length - a.length).map(alias => escape(alias).replace(/ /g, '\\s+')).join('|');
+    const found = new Map();
+    const fixed = text.replace(new RegExp(`(?<![\\p{L}\\p{N}])(?:${pattern})(?![\\p{L}\\p{N}])`, 'giu'), match => {
+        const term = byWrong.get(fold(match));
+        if (match === term)
+            return match;
+        const fix = found.get(fold(match));
+        if (fix)
+            fix.count++;
+        else
+            found.set(fold(match), { wrong: match, term, count: 1 });
+        return term;
+    });
+    return { text: fixed, fixes: [...found.values()] };
+}
 
 },
 "src/behinderung/wording.js": function (require, exports, module) {
@@ -1847,5 +1879,5 @@ function applyPrefill(report, view, entries, source) {
     defs[id]((spec) => load(resolve(id, spec)), module.exports, module);
     return module.exports;
   }
-  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:8323b5d120d7707f" }));
+  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:d178481afbd61daf" }));
 })();

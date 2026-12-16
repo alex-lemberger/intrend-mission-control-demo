@@ -52,6 +52,7 @@
   let events = [];
   const extras = { equipment: '', material: '', contacts: '' };
   let suggestions = [];
+  let termFix = null;             // proposed term corrections for the dictated text, applied only on confirmation
   // Shared working-day store (workday-store.js): the only place a saved day lives. AC-01 keeps just the day being edited.
   const { toDayReport, store: workdays } = options;
   let editingKey = null;          // key of the saved day currently open, or null for a new day
@@ -804,10 +805,53 @@
       : '';
   }
 
+  const inputEl = $('#ac01-input');
+  const termsEl = $('#ac01-terms');
+  function renderTerms() {
+    termsEl.hidden = !termFix;
+    termsEl.innerHTML = termFix
+      ? `<p><strong>Begriffe</strong> · Schreibweise laut Begriffsliste, wird erst nach Ihrer Bestätigung geändert:</p><ul>${termFix.fixes.map(fix => `<li>${escapeHtml(fix.wrong)} → ${escapeHtml(fix.term)}${fix.count > 1 ? ` (${fix.count}×)` : ''}</li>`).join('')}</ul><button class="primary ac01-action" id="ac01-terms-apply" type="button">Begriffe korrigieren</button>`
+      : '';
+  }
+  // The list is read on every click, so a newly added entry counts at once. Hosts without a list pass no loadTerms.
+  async function proposeTerms() {
+    termFix = null;
+    renderTerms();
+    if (!options.loadTerms) return;
+    const text = inputEl.value;
+    let terms;
+    try { terms = await options.loadTerms(); } catch { setMessage('Die Begriffsliste konnte nicht gelesen werden. Ihr Text bleibt unverändert.', 'warn'); return; }
+    if (inputEl.value !== text) return;
+    const result = core.suggestTermFixes(text, terms);
+    termFix = result.fixes.length ? { ...result, source: text } : null;
+    renderTerms();
+  }
+  inputEl.addEventListener('input', () => { termFix = null; renderTerms(); });
+  termsEl.addEventListener('click', event => {
+    if (!event.target.closest('#ac01-terms-apply') || !termFix || inputEl.value !== termFix.source) return;
+    inputEl.value = termFix.text;
+    termFix = null;
+    renderTerms();
+  });
+  $('#ac01-to-event').addEventListener('click', () => {
+    const text = inputEl.value.trim();
+    if (!text) { setMessage('Kein Text vorhanden.', 'warn'); return; }
+    const created = newEvent([], { description: text });
+    events.push(created);
+    inputEl.value = '';
+    termFix = null;
+    suggestions = [];
+    renderTerms();
+    renderSuggestions();
+    renderEvents();
+    setMessage(`Als Ereignis ${events.length} übernommen, noch nicht gespeichert. Ort und Art des Ereignisses bitte dort ergänzen.`, false);
+  });
+
   $('#ac01-interpret').addEventListener('click', () => {
-    const parsed = parseDemonstrationText($('#ac01-input').value);
+    proposeTerms();
+    const parsed = parseDemonstrationText(inputEl.value);
     suggestions = parsed || [];
-    setMessage(parsed ? '' : 'Kein Vorschlag erkannt. Die Texteingabe versteht nur den vorgegebenen Beispielsatz (Anzahl Mitarbeiter, Arbeit, Geschoss); freie Texte erkennt sie nicht. Ihr Text bleibt unverändert und es wurde nichts geändert. Bitte tragen Sie die Arbeit direkt im Dashboard ein.', parsed ? false : 'warn');
+    setMessage(parsed ? '' : 'Kein Vorschlag erkannt. Die Texteingabe versteht nur den vorgegebenen Beispielsatz (Anzahl Mitarbeiter, Arbeit, Geschoss); freie Texte erkennt sie nicht. Ihr Text bleibt unverändert und es wurde nichts geändert. Sie können ihn als Ereignis übernehmen oder die Arbeit direkt im Dashboard eintragen.', parsed ? false : 'warn');
     renderSuggestions();
   });
 
@@ -1007,6 +1051,8 @@
     pickerSelection.clear();
     suggestions = [];
     renderSuggestions();
+    termFix = null;
+    renderTerms();
     setMessage('');
     editingKey = copyOf || plan ? null : { projectId: copy.projectId, date: copy.date };   // a copy or a planned day is a NEW day: saving never "replaces" an original
     reviewRequested = false;
@@ -1045,6 +1091,8 @@
     pickerSelection.clear();
     suggestions = [];
     renderSuggestions();
+    termFix = null;
+    renderTerms();
     setMessage('');
     setHerkunft('');
     editingKey = null;
