@@ -1,4 +1,4 @@
-/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:d178481afbd61daf, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/state/projekt-pult.js, src/planner/day-plan.js, src/state/day-edit.js, src/state/day-overview.js, src/timesheet/source.js, src/repository/day-report-repository.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/core/terms.js, src/behinderung/wording.js, src/planner/plan.js, src/lv/leistungsstand.js, src/lv/nachtrag.js, src/state/day-report.js.
+/* GENERATED FILE - do not edit. Source: mission-control-spfx, content sha256:a4c4268b9213dd44, src/compat/ac01-classic.js, src/core/index.js, src/compat/ac01-demo-api.js, src/demo/demo-data.js, src/behinderung/behinderungsanzeige.js, src/state/day-copy.js, src/state/day-review.js, src/state/breadcrumbs.js, src/state/stored-day.js, src/state/projekt-pult.js, src/planner/day-plan.js, src/state/day-edit.js, src/state/day-overview.js, src/timesheet/source.js, src/repository/day-report-repository.js, src/core/types.js, src/core/ids.js, src/core/time.js, src/core/factories.js, src/core/recognizer.js, src/core/summarize.js, src/core/prefill.js, src/core/bulk.js, src/core/directory.js, src/core/disruption.js, src/core/terms.js, src/behinderung/wording.js, src/planner/plan.js, src/lv/leistungsstand.js, src/lv/nachtrag.js, src/state/day-report.js.
  * Rebuild: node mission-control-spfx/scripts/build-classic-bundle.mjs --entry ac01-core <this file>
  * Synthetic prototype. Templates, hours and checks are drafts, not approved rules. */
 (function () {
@@ -21,7 +21,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.SaveConflictError = exports.planUebernahme = exports.tagBericht = exports.vorgaengeZuPositionen = exports.pultTag = exports.positionenZuTag = exports.positionZuLvRef = exports.pultSignale = exports.projektPult = exports.isStoredDayReport = exports.isIsoDate = exports.breadcrumbTrail = exports.nextFreeDate = exports.copyDayReport = exports.createDemoData = exports.createAC01Demo = void 0;
+exports.SaveConflictError = exports.planUebernahme = exports.tagBericht = exports.vorgaengeZuPositionen = exports.pultTag = exports.positionenZuTag = exports.positionZuLvRef = exports.pultSignale = exports.projektPult = exports.isStoredDayReport = exports.isIsoDate = exports.breadcrumbTrail = exports.ReviewError = exports.zurueckgeben = exports.freigeben = exports.markFertig = exports.reviewOf = exports.nextFreeDate = exports.copyDayReport = exports.createDemoData = exports.createAC01Demo = void 0;
 __exportStar(require("../core/index.js"), exports);
 var ac01_demo_api_ts_1 = require("./ac01-demo-api.js");
 Object.defineProperty(exports, "createAC01Demo", { enumerable: true, get: function () { return ac01_demo_api_ts_1.createAC01Demo; } });
@@ -31,6 +31,12 @@ __exportStar(require("../behinderung/behinderungsanzeige.js"), exports);
 var day_copy_ts_1 = require("../state/day-copy.js");
 Object.defineProperty(exports, "copyDayReport", { enumerable: true, get: function () { return day_copy_ts_1.copyDayReport; } });
 Object.defineProperty(exports, "nextFreeDate", { enumerable: true, get: function () { return day_copy_ts_1.nextFreeDate; } });
+var day_review_ts_1 = require("../state/day-review.js");
+Object.defineProperty(exports, "reviewOf", { enumerable: true, get: function () { return day_review_ts_1.reviewOf; } });
+Object.defineProperty(exports, "markFertig", { enumerable: true, get: function () { return day_review_ts_1.markFertig; } });
+Object.defineProperty(exports, "freigeben", { enumerable: true, get: function () { return day_review_ts_1.freigeben; } });
+Object.defineProperty(exports, "zurueckgeben", { enumerable: true, get: function () { return day_review_ts_1.zurueckgeben; } });
+Object.defineProperty(exports, "ReviewError", { enumerable: true, get: function () { return day_review_ts_1.ReviewError; } });
 var breadcrumbs_ts_1 = require("../state/breadcrumbs.js");
 Object.defineProperty(exports, "breadcrumbTrail", { enumerable: true, get: function () { return breadcrumbs_ts_1.breadcrumbTrail; } });
 var stored_day_ts_1 = require("../state/stored-day.js");
@@ -277,6 +283,31 @@ function nextFreeDate(takenDates, todayIso) {
         ms += 86_400_000;
     return iso(ms);
 }
+
+},
+"src/state/day-review.js": function (require, exports, module) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.zurueckgeben = exports.freigeben = exports.markFertig = exports.reviewOf = exports.ReviewError = void 0;
+class ReviewError extends Error {
+    constructor(message) { super(message); this.name = 'ReviewError'; }
+}
+exports.ReviewError = ReviewError;
+const STATUSES = ['entwurf', 'fertig', 'freigegeben'];
+const reviewOf = (report) => report.review && STATUSES.includes(report.review.status) ? report.review : { status: 'entwurf' };
+exports.reviewOf = reviewOf;
+function step(report, from, review) {
+    const { status } = (0, exports.reviewOf)(report);
+    if (!from.includes(status))
+        throw new ReviewError(`step to ${review.status} is not possible from ${status}`);
+    return { ...structuredClone(report), review };
+}
+const markFertig = (report, by, at) => step(report, ['entwurf'], { status: 'fertig', fertigVon: by, fertigAm: at });
+exports.markFertig = markFertig;
+const freigeben = (report, by, at) => step(report, ['fertig'], { ...(0, exports.reviewOf)(report), status: 'freigegeben', freigabeVon: by, freigabeAm: at });
+exports.freigeben = freigeben;
+const zurueckgeben = (report, reason, by, at) => step(report, ['fertig', 'freigegeben'], { status: 'entwurf', rueckgabeVon: by, rueckgabeAm: at, ...(reason.trim() ? { rueckgabeGrund: reason.trim() } : {}) });
+exports.zurueckgeben = zurueckgeben;
 
 },
 "src/state/breadcrumbs.js": function (require, exports, module) {
@@ -1879,5 +1910,5 @@ function applyPrefill(report, view, entries, source) {
     defs[id]((spec) => load(resolve(id, spec)), module.exports, module);
     return module.exports;
   }
-  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:d178481afbd61daf" }));
+  globalThis.AC01Core = Object.freeze(Object.assign({}, load("src/compat/ac01-classic.js"), { build: "sha256:a4c4268b9213dd44" }));
 })();

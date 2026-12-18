@@ -275,6 +275,9 @@ strong .ic-wrap{margin-right:.3em}
 .wd-toggle[aria-expanded="true"] .ic-wrap svg{transform:rotate(180deg)}
 .wd-day .wd-open-row{margin-top:0;justify-content:flex-start;flex-wrap:nowrap}   /* wide table: actions stay in one row */
 .wd-detail>td{padding:0;background:var(--surface-soft)}
+.wd-pruefung{color:var(--muted);line-height:1.35}
+.wd-return{display:flex;flex-wrap:wrap;align-items:end;gap:var(--sp-3);margin:0 0 var(--sp-3)}
+.wd-return label{display:flex;flex-direction:column;gap:var(--sp-1);flex:1 1 220px}
 .wd-detail-body{padding:var(--sp-3) var(--sp-5) var(--sp-4) calc(44px + var(--sp-5))}
 .wd-detail-body .item-meta{margin:0 0 var(--sp-3)}
 .wd-detail-body .wd-preview{margin:0}

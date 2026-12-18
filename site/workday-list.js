@@ -39,6 +39,37 @@ let resizeObserver = null;
 const hm = m => `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
 const reasonShort = {'Baubehinderung':'Behinderung','Nachtrag / Nachtragsposition':'Nachtrag'};
 const empLabel = (e,i) => e.name.trim() || `Mitarbeiter ${i+1} (ohne Namen)`;
+// Two-step check of a day: the rules live in the core (reviewOf, markFertig, freigeben, zurueckgeben); here only words and buttons.
+const reviewLabel = r => { const v = AC01Core.reviewOf(r); return v.status === 'freigegeben' ? 'Freigegeben' : v.status === 'fertig' ? 'Fertig · wartet auf Freigabe' : v.rueckgabeAm ? 'Zurückgegeben · ungeprüft' : 'Gespeichert · ungeprüft'; };
+const stamp = (label, by, at) => at ? `${label}: ${new Intl.DateTimeFormat('de-DE',{dateStyle:'short',timeStyle:'short'}).format(new Date(at))}${by?` · ${by}`:''}` : '';
+const reviewButton = (step, label) => `<button class="outline wd-review" type="button" data-wd-review="${step}">${label}</button>`;
+function reviewCell(r){
+  const v = AC01Core.reviewOf(r);
+  const who = [stamp('Fertig gemeldet',v.fertigVon,v.fertigAm), stamp('Freigegeben',v.freigabeVon,v.freigabeAm), stamp('Zurückgegeben',v.rueckgabeVon,v.rueckgabeAm), v.rueckgabeGrund?`Grund: ${v.rueckgabeGrund}`:''].filter(Boolean);
+  const action = v.status === 'entwurf' ? reviewButton('fertig','Fertig melden (Vorarbeiter)') : v.status === 'fertig' ? reviewButton('freigabe','Freigeben (Bauleiter)') : '';
+  return `<span class="badge" title="${v.status==='entwurf'?'Gespeichert heißt nur: so erfasst. Nicht geprüft oder freigegeben.':'Stand der Prüfung. Keine Rechte- oder Rollenprüfung.'}">${reviewLabel(r)}</span>${who.length?`<small class="wd-pruefung">${who.map(esc).join('<br>')}</small>`:''}${action}`;
+}
+const reviewReturn = r => AC01Core.reviewOf(r).status === 'entwurf' ? '' : `<div class="wd-return"><label>Grund (freiwillig) <input type="text" data-wd-reason maxlength="200"></label>${reviewButton('zurueck','Zurückgeben')}</div>`;
+// One step on the STORED day, saved against the version just read: a day changed meanwhile is not overwritten.
+async function reviewStep(button){
+  const holder = button.closest('[data-project]'), key = { projectId: holder.dataset.project, date: holder.dataset.date };
+  const step = button.dataset.wdReview, reason = holder.querySelector('[data-wd-reason]')?.value ?? '';
+  const by = deps.userName ?? '', at = new Date().toISOString(), notice = $('#open-notice');
+  const shown = button.closest('tbody').querySelector('.badge').textContent;
+  button.disabled = true; notice.hidden = true;
+  let message = '';
+  try {
+    const stored = await store.loadForEdit(key);
+    if (!stored || reviewLabel(stored.report) !== shown) message = 'Der Tag wurde inzwischen geändert. Bitte erneut prüfen.';
+    else await store.save(step === 'fertig' ? AC01Core.markFertig(stored.report, by, at) : step === 'freigabe' ? AC01Core.freigeben(stored.report, by, at) : AC01Core.zurueckgeben(stored.report, reason, by, at), stored.version);
+  } catch (error) {
+    console.warn('Erfasste Tage: check step failed', error);
+    message = error.name === 'SaveConflictError' ? 'Der Tag wurde inzwischen geändert. Bitte erneut prüfen.' : 'Der Status konnte nicht gespeichert werden. Bitte erneut versuchen.';
+  }
+  await renderDashboard();
+  if (message) { notice.hidden = false; notice.textContent = message; }
+}
+
 // Where saved days live right now, said in the footers; the clear button only exists while there is something stored in the browser.
 // Two steps: the first click only asks (and names how many days); the question lapses by itself on Escape, on leaving the button
 // and after 8 seconds, so a second click much later can never delete by accident. The result is announced and the focus moves on.
@@ -137,7 +168,7 @@ async function renderDashboard(){
     const unnamedNote = x.unnamed ? ` <em>+${x.unnamed} ohne Namen</em>` : '';
     const copyBtn = `<button class="outline wd-copy" type="button" data-wd-copy aria-label="Baustellentag kopieren, ${esc(dayName)}" title="Als neuen Tag kopieren"><i class="ic-wrap" data-icon="copy"></i></button>`;
     const docBtns = bhEvents.map(({ event: v, index: i }) => { const label = bhEvents.length > 1 ? `Behinderungsanzeige-Entwurf öffnen, Ereignis ${i + 1}` : 'Behinderungsanzeige-Entwurf öffnen'; return `<button class="outline wd-doc wd-doc-icon" type="button" data-bh-open data-project="${esc(r.projectId)}" data-date="${esc(r.date)}" data-event="${esc(v.id)}" aria-label="${label}" title="${label}"><i class="ic-wrap" data-icon="triangle-alert"></i></button>`; }).join('');
-    return `<tbody class="wd-day" role="rowgroup" data-project="${esc(r.projectId)}" data-date="${esc(r.date)}"><tr class="wd-main" role="row"><td class="wd-c-toggle" role="cell"><button class="wd-toggle" type="button" data-wd-toggle aria-expanded="${isOpen}" aria-controls="${detailId}" aria-label="Details zu ${esc(dayName)}"><i class="ic-wrap" data-icon="chevron-down"></i></button></td><th scope="row" role="rowheader" class="wd-c-date"><span class="wd-day-date">${esc(dateText(r.date))}</span><span class="wd-c-time"><span class="sr-only">Zeit: </span>${time}</span></th><td role="cell" class="wd-c-people wd-num" data-label="Mitarbeitende">${x.named}${unnamedNote}</td><td role="cell" class="wd-c-lines wd-num" data-label="Arbeitszeilen">${x.assignmentCount}</td><td role="cell" class="wd-c-events wd-num" data-label="Ereignisse">${x.eventCount}</td><td role="cell" class="wd-status" data-label="Status"><span class="badge" title="Gespeichert heißt nur: so erfasst. Nicht geprüft oder freigegeben.">Gespeichert · ungeprüft</span>${clarify}</td><td role="cell" class="wd-c-actions"><div class="wd-open-row">${complete ? sheet(true)+edit(false) : edit(true)+sheet(false)}${copyBtn}${docBtns}</div></td></tr><tr class="wd-detail" role="row" id="${detailId}"${isOpen?'':' hidden'}><td role="cell" colspan="7"><div class="wd-detail-body">${reasons?`<div class="item-meta">${reasons}</div>`:''}<dl class="wd-preview">${dd('wd-preview-people','Mitarbeitende',people.length?top(people,5):'noch keine')}${dd('wd-preview-work','Tätigkeiten',work.length?top(work,4):'noch keine')}${dd('wd-preview-places','Orte / Bauteile',places.length?top(places,4):'keine')}${dd('wd-preview-extras','Weitere Tagesangaben',filled.length?filled.join(', ')+' erfasst':'keine')}</dl></div></td></tr></tbody>`;
+    return `<tbody class="wd-day" role="rowgroup" data-project="${esc(r.projectId)}" data-date="${esc(r.date)}"><tr class="wd-main" role="row"><td class="wd-c-toggle" role="cell"><button class="wd-toggle" type="button" data-wd-toggle aria-expanded="${isOpen}" aria-controls="${detailId}" aria-label="Details zu ${esc(dayName)}"><i class="ic-wrap" data-icon="chevron-down"></i></button></td><th scope="row" role="rowheader" class="wd-c-date"><span class="wd-day-date">${esc(dateText(r.date))}</span><span class="wd-c-time"><span class="sr-only">Zeit: </span>${time}</span></th><td role="cell" class="wd-c-people wd-num" data-label="Mitarbeitende">${x.named}${unnamedNote}</td><td role="cell" class="wd-c-lines wd-num" data-label="Arbeitszeilen">${x.assignmentCount}</td><td role="cell" class="wd-c-events wd-num" data-label="Ereignisse">${x.eventCount}</td><td role="cell" class="wd-status" data-label="Status">${reviewCell(r)}${clarify}</td><td role="cell" class="wd-c-actions"><div class="wd-open-row">${complete ? sheet(true)+edit(false) : edit(true)+sheet(false)}${copyBtn}${docBtns}</div></td></tr><tr class="wd-detail" role="row" id="${detailId}"${isOpen?'':' hidden'}><td role="cell" colspan="7"><div class="wd-detail-body">${reviewReturn(r)}${reasons?`<div class="item-meta">${reasons}</div>`:''}<dl class="wd-preview">${dd('wd-preview-people','Mitarbeitende',people.length?top(people,5):'noch keine')}${dd('wd-preview-work','Tätigkeiten',work.length?top(work,4):'noch keine')}${dd('wd-preview-places','Orte / Bauteile',places.length?top(places,4):'keine')}${dd('wd-preview-extras','Weitere Tagesangaben',filled.length?filled.join(', ')+' erfasst':'keine')}</dl></div></td></tr></tbody>`;
   };
   // Stable partition: WorkdayStore order stays visible both between projects and inside each project.
   const projects = [];
@@ -155,7 +186,7 @@ async function renderDashboard(){
   alignDetailColumns();
   const evAll = rows.flatMap(({report:r}) => r.events.map(v=>({v,r})));
   $('#wd-event-count').textContent = `${evAll.length} ${evAll.length===1?'Ereignis':'Ereignisse'}`;
-  $('#wd-events').innerHTML = evAll.map(({v,r})=>`<div class="wd-event-row"><button class="list-item wd-event" type="button" data-wd-open data-project="${esc(r.projectId)}" data-date="${esc(r.date)}"><div class="item-top"><strong>${esc(v.description.trim().slice(0,62)||'Beschreibung fehlt')}</strong><span class="item-arrow" aria-hidden="true">↗</span></div><div class="item-sub">${esc(project(r.projectId).name)} · ${esc(dateText(r.date))} · Ort: ${esc(v.location.trim()||'fehlt')}</div><div class="item-meta">${v.reasons.map(k=>`<span class="badge ${k==='Baubehinderung'?'red':'orange'}">${esc(reasonShort[k]||(globalThis.DisruptionCatalog?globalThis.DisruptionCatalog.label(k):k))}</span>`).join('')||'<span class="badge">Grund fehlt</span>'}<span class="badge">Gespeichert · ungeprüft</span></div></button>${features.behinderung && AC01Core.isBehinderung(v)?`<div class="wd-doc-row"><button class="outline wd-doc" type="button" title="Behinderungsanzeige als Entwurf" aria-label="Behinderungsanzeige als Entwurf" data-bh-open data-project="${esc(r.projectId)}" data-date="${esc(r.date)}" data-event="${esc(v.id)}"><i class="ic-wrap" data-icon="triangle-alert"></i>Behinderungsanzeige-Entwurf</button></div>`:''}</div>`).join('') || '<div class="empty">Keine besonderen Ereignisse erfasst.</div>';
+  $('#wd-events').innerHTML = evAll.map(({v,r})=>`<div class="wd-event-row"><button class="list-item wd-event" type="button" data-wd-open data-project="${esc(r.projectId)}" data-date="${esc(r.date)}"><div class="item-top"><strong>${esc(v.description.trim().slice(0,62)||'Beschreibung fehlt')}</strong><span class="item-arrow" aria-hidden="true">↗</span></div><div class="item-sub">${esc(project(r.projectId).name)} · ${esc(dateText(r.date))} · Ort: ${esc(v.location.trim()||'fehlt')}</div><div class="item-meta">${v.reasons.map(k=>`<span class="badge ${k==='Baubehinderung'?'red':'orange'}">${esc(reasonShort[k]||(globalThis.DisruptionCatalog?globalThis.DisruptionCatalog.label(k):k))}</span>`).join('')||'<span class="badge">Grund fehlt</span>'}<span class="badge">${reviewLabel(r)}</span></div></button>${features.behinderung && AC01Core.isBehinderung(v)?`<div class="wd-doc-row"><button class="outline wd-doc" type="button" title="Behinderungsanzeige als Entwurf" aria-label="Behinderungsanzeige als Entwurf" data-bh-open data-project="${esc(r.projectId)}" data-date="${esc(r.date)}" data-event="${esc(v.id)}"><i class="ic-wrap" data-icon="triangle-alert"></i>Behinderungsanzeige-Entwurf</button></div>`:''}</div>`).join('') || '<div class="empty">Keine besonderen Ereignisse erfasst.</div>';
 
 }
 
@@ -215,6 +246,8 @@ on('click', e => {
     alignDetailColumns();
     return;
   }
+  const review = e.target.closest('[data-wd-review]');
+  if (review) { reviewStep(review); return; }
   const open=e.target.closest('[data-wd-open],[data-wd-copy]'), force=e.target.closest('[data-wd-force]');
   const src=open||force; if(!src) return;
   const holder=src.closest('[data-project]')||src;

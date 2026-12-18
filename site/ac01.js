@@ -1063,6 +1063,7 @@
     if (copyOf) setMessage(`Kopie von ${copyOf}: Mitarbeitende, Arbeiten, Orte und Tagesangaben sind übernommen. Ereignisse und Fotos wurden nicht übernommen. Bitte das Datum prüfen und dann speichern.`);
     setHerkunft('');
     if (plan) setHerkunft(['Aus dem Planer übernommen: Personen, Arbeiten, Orte, LV-Bezug und Geräte. Zeiten und Pausen fehlen. Bitte prüfen und dann speichern.', ...plan.hinweise].join(' '));
+    if (!copyOf && !plan && core.reviewOf(copy).status !== 'entwurf') setHerkunft('Dieser Tag ist bereits als fertig gemeldet oder freigegeben. Speichern setzt die Prüfung zurück: Der Tag ist dann wieder ein Entwurf.');
     renderSaveStatus();
   }
 
