@@ -569,3 +569,11 @@ veröffentlicht auf ausdrückliche Anweisung des Nutzers ("закоммить и
 - [x] Tests: SPFx 577/577, typecheck, Planer 51/51, Stundenzettel 15/15, store 30/30, ui-tests 58/58, Integration 98/98 (privat) und 99/99 (öffentliches Paket). Headless-Chrome-Smoke bestanden.
 - [x] Geänderte Dateien: `ac01.js`, `index.html`, `vendor/ac01-core.bundle.js`. Inhalt: diktierten Text als Ereignis-Entwurf übernehmen; die Begriffskorrektur ist ohne Liste im Demo nicht sichtbar.
 - [ ] Nicht geprüft: die neue Schaltfläche auf der Live-Adresse mit dem Auge, Telefon, Safari.
+
+## s90, 2026-12-18
+veröffentlicht auf ausdrückliche Anweisung des Nutzers („да, делай и опубликуем“)
+
+- [x] Demo-Commit `5c75afa`, Release-Token `2026-12-18-s90`, GitHub-Pages-Lauf `50238028125` erfolgreich, SHA-256 aller 16 Dateien stimmt; Prüfschritt des Workflows lokal bestanden.
+- [x] Tests: SPFx 585/585, typecheck, store 32/32, ui-tests 58/58, Integration 99/99 (privat) und 100/100 (öffentliches Paket).
+- [x] Geänderte Dateien: `ac01.js`, `index.html`, `spacing.css`, `workday-list.js`, `vendor/ac01-core.bundle.js`. Inhalt: zweistufige Prüfung eines gespeicherten Tages (fertig, Freigabe, zurückgeben).
+- [ ] Nicht geprüft: die Schaltflächen auf der Live-Adresse mit dem Auge, Safari, echtes Telefon (nur Chrome-Emulation lokal).
